@@ -1,0 +1,72 @@
+# Crossfire .gitignore
+# Engine: Unity (C#, IL2CPP) — per ADR-0002.
+
+## --- Unity ---
+# Full Unity .gitignore (GitHub's standard). Library/ and Temp/ are generated;
+# NEVER commit them.
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Build outputs (APK, IPA, AAB, app bundles, Xcode project)
+*.apk
+*.aab
+*.ipa
+*.app
+*.exe
+*.dll
+*.so
+*.dylib
+# Unity-generated Xcode / Gradle export projects
+/Builds/
+/Export/
+/[Aa]ndroidBuild/
+
+# Unity asset meta files SHOULD be committed (they hold GUIDs). Do NOT ignore
+# *.meta. (This comment is here so nobody "helpfully" ignores them later.)
+
+# Crashlytics / generated crash reports
+crashlytics-build.properties
+sysinfo.txt
+
+# Visual Studio / VS Code / Rider (solution-level user files)
+.vs/
+.vscode/
+.idea/
+*.csproj.user
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+# The .csproj/.sln themselves: Unity regenerates them. Common to ignore.
+*.csproj
+*.sln
+*.unityproj
+*.userprefs
+
+## --- OS junk ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+## --- Secrets and local config — never commit ---
+.env
+.env.*
+*.pem
+*.keystore
+*.keystore.meta
+config/local/
+keystore.properties
+
+## --- Local scratch (session-private; keep the dir, ignore contents) ---
+.scratch/*
+!.scratch/.gitkeep
+
+## --- Research / throwaway (downloaded rulebooks, OCR experiments, etc.) ---
+# Lives in .scratch/research/ — already covered by .scratch/* ignore above.

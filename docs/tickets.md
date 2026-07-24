@@ -1,0 +1,250 @@
+# Crossfire v1 — Tickets
+
+> The path from empty repo to the v1 proof. Each ticket is a **tracer-bullet
+> vertical slice** — thin, end-to-end, demoable on its own. Ordered
+> blockers-first. Each is sized to roughly one fresh-context session (Pocock's
+> "smart zone"). Run them top-to-bottom; clear context between them.
+>
+> Built on `docs/SPEC-v1.md`. The spec is the *destination*; these are *how to
+> get there*. Every ticket references the spec stories and ADRs it satisfies.
+
+**Working the tickets (Pocock discipline, run by hand in ZCode):**
+- One ticket per fresh context. `/implement` logic drives TDD at the ticket's
+  seam; `/code-review` (two-axis: Standards + Spec) runs before commit.
+- The desync-detection harness (Ticket 3) is the project's keystone — build it
+  early, keep it green. Every later ticket must keep it green.
+- The motion-control feel (Tickets 7–8) is verified by playtest, not unit test.
+
+---
+
+## Ticket 0 — Found the Unity project + repo baseline
+**Spec stories:** (foundation for all)
+**ADRs:** 0002
+**Blocked by:** — (start here)
+
+Scaffold the Unity (C#, IL2CPP) project in-repo. Unity 2022 LTS or newer (pick
+the current LTS at founding; record it in an ADR if it's a real decision).
+Configure iOS + Android build targets. Establish the fixed-timestep sim loop
+skeleton (empty tick, runs decoupled from rendering). Establish headless test
+entry point (the project builds and runs a trivial headless test). Set up the
+CI workflow file (GitHub Actions) that builds headless and runs tests — the
+desync harness lands in Ticket 3 but the CI scaffolding exists now.
+
+**Done when:** `dotnet test` / Unity test runner runs headless in CI green; the
+fixed-timestep loop ticks; iOS + Android export presets exist (build not required
+yet).
+
+---
+
+## Ticket 1 — The fixed-point math library
+**Spec stories:** 15, 16
+**ADRs:** 0002
+**Blocked by:** Ticket 0
+
+Decide fixed-point format (Q48.16 per Photon precedent, or Q20.12 per Rapture,
+or custom — settle at the ticket with a one-line ADR addendum). Implement the
+fixed-point primitives the sim needs: add/sub/mul/div, sqrt, sin/cos (table-
+based or polynomial — must be deterministic, so lookup tables are safest),
+vector2 ops, clamping, lerp. **All in integer math; no floats anywhere in this
+module.**
+
+**Done when:** the library passes unit tests on x86 *and* an ARM target with
+identical results; a CI guard fails the build if a `float`/`double` appears in
+the fixed-point module (static analysis or a Roslyn analyzer).
+
+---
+
+## Ticket 2 — The deterministic simulation core (no rendering)
+**Spec stories:** 6, 13, 14, 15, 16
+**ADRs:** 0002
+**Blocked by:** Ticket 1
+**Reference teacher:** `crossfire-godot/scripts/match_simulation.gd` (port the
+*design*, rewrite in C#/fixed-point)
+
+The heart of the project. A headless, fixed-point, fixed-timestep simulation of
+the canonical game: the octagonal (or canonical-rectangle — see note) board,
+two cannons, two pucks (triangle + star), projectiles, and the collision
+response (projectile-wall, projectile-puck, puck-puck, puck-wall). State
+advances on a deterministic tick given a stream of inputs (per-player: aim
+angle, fire events, reload events). This ticket ports the prototype's sim
+*logic* but **not** its floats — every value is fixed-point.
+
+**Done when:** given a recorded input stream, the sim produces a deterministic
+state sequence; the same input on x86 and ARM yields identical state (asserted
+by hash — see Ticket 3, but the sim must be structured to support it).
+
+*Board-shape note:* the prototype uses an octagonal board; the canon is a
+soccer-field rectangle (ADR-0003's fidelity table flagged this as cosmetic).
+Decide at the ticket: octagonal (Octofire's identity) or rectangle (canon-faithful).
+Low stakes either way — record the choice in CONTEXT.md.
+
+---
+
+## Ticket 3 — The desync-detection CI harness (KEYSTONE)
+**Spec stories:** 16, 17
+**ADRs:** 0002
+**Blocked by:** Ticket 2
+
+The single most important test in the project. Build the mechanism that
+*proves* determinism rather than hoping for it: record an input stream, replay
+it through the sim, hash the state at every tick, and assert byte-identical
+hashes between an **x86 host** and an **ARM device/emulator** in CI. Include a
+"poison" test that deliberately introduces a `float` op into the sim path and
+asserts the harness *catches* the divergence (so we know the harness works).
+
+**Done when:** CI runs the harness on every commit; it's green on clean sim;
+it fails (red) on the poison test; the ARM leg runs on a real ARM target or a
+faithful emulator (not skipped).
+
+---
+
+## Ticket 4 — The lockstep networking core (two local instances)
+**Spec stories:** 2, 16, 17
+**ADRs:** 0002
+**Blocked by:** Ticket 3
+
+The lockstep plumbing, tested without real networks. Two sim instances run
+in-process, exchange inputs over an in-process channel with *simulated* latency
+and jitter, and both must arrive at identical state. Implement the input-delay
+buffer (tunable) and the "both peers have input for tick N → advance" gate.
+This ticket does NOT touch sockets or real transport — that's Ticket 6.
+
+**Done when:** two local instances play a deterministic match from identical
+initial state, under simulated latency/jitter, with zero divergence; the
+input-delay value is tunable and its effect on responsiveness is observable.
+
+---
+
+## Ticket 5 — Match lifecycle (connect, start, score, end)
+**Spec stories:** 1, 2, 3, 4, 14
+**ADRs:** (none new)
+**Blocked by:** Ticket 4
+
+The match state machine: lobby/connect → ready → playing → goal-scored →
+match-over (first to 3) → disconnect. Both peers must agree on every transition
+at the same sim tick (these are sim events, not UI events). Initial match state
+(puck spawn positions, ball counts, who's top/bottom) is deterministic and
+identical on both peers.
+
+**Done when:** a full match (connect → 3 goals scored → winner declared)
+completes deterministically across two local instances; disconnect/quit
+terminates cleanly.
+
+---
+
+## Ticket 6 — Real transport (connect two real devices, simplest relay)
+**Spec stories:** 1, 19
+**ADRs:** 0002 (Nakama-not-presumed clause)
+**Blocked by:** Ticket 5
+
+Get two *real* phones talking. Use the simplest thing that connects two players
+— a minimal relay (a tiny server, or a managed realtime service) over a
+reliable-ordered channel. This is NOT the final backend architecture (that's a
+later decision) — it's the thinnest transport that lets two devices exchange
+lockstep inputs. Include basic reconnect/pause-on-gap logic so a brief network
+drop doesn't silently desync (spec story 19).
+
+**Done when:** two physical devices (iOS + Android) connect over a real network
+and play a deterministic match end-to-end. The relay choice is recorded as a
+note, not an ADR (it's explicitly interim).
+
+---
+
+## Ticket 7 — Motion controls: tilt to aim, tap to fire
+**Spec stories:** 5, 6, 7
+**ADRs:** 0003
+**Blocked by:** Ticket 6
+
+The primary control scheme, first half. Gyroscope tilt → cannon aim (with
+dead-zone, low-pass filter — port the *approach* from `crossfire-godot/scripts/
+input_handler.gd`, rewrite in C#). Tap → fire. Local aim prediction so the cannon
+feels responsive before the authoritative sim confirms (spec story 7). Map the
+player's physical input into the sim's input stream (aim angle, fire events).
+
+**Done when:** a player tilts and taps on a real device and their cannon aims
+and fires responsively; the input feeds the lockstep sim; feel is verified by
+playtest.
+
+---
+
+## Ticket 8 — Motion controls: shake to reload + the aim/shake separation
+**Spec stories:** 10, 11, 12
+**ADRs:** 0003
+**Blocked by:** Ticket 7
+
+The hard motion-control problem and the canonical economy's expression.
+Accelerometer shake detection: quick pump = a couple balls, extended shake =
+more (effort-scaled yield). **The signal-separation challenge:** detect a
+reload-shake *without* polluting the gyro aim signal (a shake must register as
+reload, not as wild aim movement). The conflict is intended — shaking
+destabilizes aim (spec story 11) — but the *detection* must be clean.
+
+**Done when:** a player shakes to reload and the right number of balls loads;
+shaking registers as reload (not aim spam); the aim/shake separation is tuned by
+playtest to "thrilling, not frustrating."
+
+---
+
+## Ticket 9 — Touch-fallback control scheme (mandatory parallel)
+**Spec stories:** 18
+**ADRs:** 0003
+**Blocked by:** Ticket 7 (can run in parallel with Ticket 8)
+
+The first-class fallback. On-screen aim (drag or virtual stick) + fire button +
+reload button, fully playable without motion. Required for accessibility and
+physical context (transit, bed). Build it as a *mode*, not a setting buried in
+menus — toggle at match start.
+
+**Done when:** a player can play a full match entirely via touch, no motion; the
+mode is trivially switchable. Bonus: enables a motion-vs-touch A/B playtest to
+settle which feels better with data, not faith.
+
+---
+
+## Ticket 10 — Presentation layer: rendering the sim
+**Spec stories:** 5, 6, 13, 14, 15 (the *visible* half)
+**ADRs:** 0002 (float-presentation clause)
+**Blocked by:** Ticket 8
+
+Render the fixed-point sim in float-space Unity (the sim/presentation seam).
+Board, cannons, pucks (triangle + star meshes — port from `crossfire-godot/
+scenes/arena/arena.gd`'s mesh generation, rewrite in C#), projectiles, the
+goal/basin visuals. Camera, lighting, the *look* of Crossfire. Hit-stop freeze
+frames and camera shake on impact (port from the prototype's `arena.gd` — these
+are *feel* features worth keeping). All presentation is float; it reads sim
+state, never writes it.
+
+**Done when:** the match looks and feels like Crossfire; impact feedback (hit-
+stop, shake) lands; the visual state matches the sim state with no
+discrepancy.
+
+---
+
+## Ticket 11 — The v1 proof: full match on two real phones
+**Spec stories:** 1–19 (all)
+**ADRs:** all
+**Blocked by:** Tickets 9, 10
+
+The integration ticket and the definition of done for v1. Two real phones (iOS +
+Android, mixed) connect, play a full match with motion controls (and verify
+touch fallback), score 3 goals, and agree on the winner — over a real network,
+without desync. This is where the trinity of risk (determinism, lockstep feel,
+motion-control separation) is retired or exposed.
+
+**Done when:** spec's "Definition of done for v1" is met, demonstrated live. If
+any of the three risks proves unsolvable here, that's the signal to revisit
+Photon Quantum (ADR-0002) or rescope — not to paper over it.
+
+---
+
+## Notes on ordering and risk
+
+- **The keystone is Ticket 3 (desync harness).** It's built early and must stay
+  green forever. Every ticket after it is gated on determinism; the harness is
+  how we know.
+- **Real devices come late (Ticket 6) but the *determinism* is proven headless
+  (Ticket 3) long before.** We don't wait for hardware to know the math is sound.
+- **Motion-control feel (Tickets 7–8) is the one place "done" is a judgment
+  call,** not an assertion. Budget playtest time; don't let it slip to the end.
+- **Tickets 8 and 9 can overlap** (different controls, same input-stream
+  interface) if a second session/agent is available — they have no shared state.
