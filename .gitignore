@@ -47,11 +47,15 @@ sysinfo.txt
 *.userosscache
 *.sln.docstates
 # Unity-generated project files stay ignored. The explicit exceptions below are
-# hand-maintained, headless test projects that compile the shared sim package.
+# hand-maintained projects: the headless ones that compile the shared sim
+# package, and the offline tools that generate committed source. A project added
+# outside these paths will be silently untracked and break a fresh clone, so add
+# the exception in the same commit as the project.
 *.csproj
 *.sln
 !Crossfire.sln
 !dotnet/**/*.csproj
+!tools/**/*.csproj
 *.unityproj
 *.userprefs
 

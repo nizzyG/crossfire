@@ -53,3 +53,12 @@ What this makes easy, what it forecloses, and what we accept by choosing it.
   32-bit formats (Rapture's Q20.12 lineage) rejected: weaker 2026 case for 32-bit
   than 2014. Re-open only if re-tuning the prototype's physics from floats
   reveals a precision problem Q48.16 can't represent.
+- **[ADR-0005: Art strategy — procedural now, intensity pass later (Ticket 12)](0005-art-strategy-procedural-then-intensity-pass.md)** —
+  Accepted 2026-07-24. v1 (Tickets 0–11) uses procedural/code-generated art
+  (matches the prototype, keeps visuals deterministic-friendly, no asset
+  pipeline). A dedicated art/intensity pass is Ticket 12, after the v1-proof,
+  before any release framing — because the brand's core asset is the 90s-
+  commercial intensity, but chasing it before netcode is proven is the beautiful-
+  desync trap. Pucks (triangle + star) are canonical identity, not placeholders.
+  The "who makes the art" sub-decision (procedural-minimalist / commission / AI)
+  is deferred to when Ticket 12 is in range.

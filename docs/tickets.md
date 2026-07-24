@@ -61,18 +61,33 @@ the fixed-point module (static analysis or a Roslyn analyzer). Include a
 it — so we know the guard works (same pattern Ticket 3 will use for the desync
 harness).
 
+> **Status: DONE (commit `fa1e3c3` + follow-ups).** 56/56 tests pass on x86_64
+> and aarch64 (QEMU), both producing committed golden hash `0xBD03D222953923B6`.
+> Two scope additions the Codesmith made beyond the enumerated list, both
+> retained (ratified by the Creative Director): `Fix64Vector2.Cross` (the
+> translation mapping needs it for `lever_global.cross(impulse)`), and the
+> rounding helpers `Floor`/`Ceiling`/`Round`/`Truncate` (a fixed-point library
+> without them is incomplete; Ticket 2 will need them). See
+> `docs/notes/fix64-contract.md` for the full behavioural contract.
+
 ---
 
 ## Ticket 2 — The deterministic simulation core (no rendering)
 **Spec stories:** 6, 13, 14, 15, 16
 **ADRs:** 0002, 0004
-**Blocked by:** Ticket 1
+**Blocked by:** Ticket 1 (DONE — Q48.16 library verified x86 + aarch64, golden hash `0xBD03D222953923B6`)
 **Reference teacher:** `crossfire-godot/scripts/match_simulation.gd` + `game_math.gd`
 (port the *design*, rewrite in C#/Q48.16 fixed-point)
-**READ FIRST:** [`docs/notes/fixed-point-translation-mapping.md`](notes/fixed-point-translation-mapping.md) —
-the Coordinator's pre-mapping of the prototype's float-heavy ops to Q48.16.
-Reads every subtle routine (`puck_projectile_response` especially) and tells you
-where the friction is, so you don't discover it mid-port.
+**READ FIRST:**
+- [`docs/notes/fix64-contract.md`](notes/fix64-contract.md) — what Ticket 1's
+  library guarantees: the rounding rule and what it does *not* buy you, the
+  overflow policy, the `Length`/`LengthSquared` distinction, why there is no
+  `Atan2` yet, and how to author ported constants. Also: widen the float-free
+  guard's namespace to the whole sim as soon as sim types exist.
+- [`docs/notes/fixed-point-translation-mapping.md`](notes/fixed-point-translation-mapping.md) —
+  the Coordinator's pre-mapping of the prototype's float-heavy ops to Q48.16.
+  Reads every subtle routine (`puck_projectile_response` especially) and tells
+  you where the friction is, so you don't discover it mid-port.
 
 The heart of the project. A headless, Q48.16 fixed-point, fixed-timestep
 simulation of the canonical game: the octagonal (or canonical-rectangle — see
@@ -82,6 +97,14 @@ projectile-puck, puck-puck, puck-wall). State advances on a deterministic tick
 given a stream of inputs (per-player: aim angle, fire events, reload events).
 This ticket ports the prototype's sim *logic* but **not** its floats — every
 value is Q48.16 fixed-point.
+
+**First sub-step, before any porting — widen the float-guard's namespace.** Per
+the contract note: change the guard's namespace prefix from
+`Crossfire.Sim.FixedPoint` to the whole sim (`Crossfire.Sim`) in
+`dotnet/Crossfire.Sim.Tests/Guards/FloatFreeAssemblyGuardTests.cs`. One string.
+Doing this first means every sim type you add in this ticket is float-policed
+from its first commit — the keystone discipline extending itself before the hard
+port begins, not retroactively.
 
 **Done when:** given a recorded input stream, the sim produces a deterministic
 state sequence; the same input on x86 and ARM yields identical state (asserted
@@ -251,6 +274,36 @@ Photon Quantum (ADR-0002) or rescope — not to paper over it.
 
 ---
 
+## Ticket 12 — The art / intensity pass (post-v1, pre-release)
+**Spec stories:** (the *feel* layer — ADR-0003's brand-intensity translation)
+**ADRs:** 0003, 0005
+**Blocked by:** Ticket 11
+
+**This is a post-v1 ticket.** v1 (Tickets 0–11) ships with intentional
+procedural/code-generated art (ADR-0005) — functional, honest "programmer art"
+that is *deliberate*, not a dropped ball. Ticket 12 is the dedicated pass that
+turns that functional baseline into the chaotic, intense identity the 90s
+Crossfire commercial made iconic.
+
+Scope: real materials and lighting, VFX (muzzle flash, impact sparks, trails),
+screen-shake and hit-stop *polish* (building on Ticket 10's baseline), post-
+processing that sells the chaos, sound design (the loud kinetic energy is half
+the brand). The pucks' visual identity (canonical triangle + star) gets its
+treatment here. Informed by playtest of the functional core — you're intensifying
+a game that already *works*, not papering over one that doesn't.
+
+**Open sub-decision (decide when this ticket is in range, per ADR-0005):** who
+makes the art — (a) push a strong-procedural / clean-minimalist aesthetic the
+codesmith can nail, (b) commission/befriend an artist, or (c) AI art-generation
+for textures/concepting. This depends on project state, budget, and the Creative
+Director's network at the time. Don't decide blind now.
+
+**Done when:** the game looks and sounds like Crossfire — the intensity the
+brand owns — not like a tech demo. The bar is felt, not asserted; playtest
+against the 90s-commercial energy.
+
+---
+
 ## Notes on ordering and risk
 
 - **The keystone is Ticket 3 (desync harness).** It's built early and must stay
@@ -262,3 +315,7 @@ Photon Quantum (ADR-0002) or rescope — not to paper over it.
   call,** not an assertion. Budget playtest time; don't let it slip to the end.
 - **Tickets 8 and 9 can overlap** (different controls, same input-stream
   interface) if a second session/agent is available — they have no shared state.
+- **Ticket 12 (art/intensity pass) is post-v1, NOT part of core-risk retirement.**
+  v1's job (Tickets 0–11) is to prove the netcode/determinism/motion trinity.
+  Chasing art quality before that is the beautiful-desync trap (ADR-0005). The
+  procedural art during v1 is intentional and temporary — treat it as such.

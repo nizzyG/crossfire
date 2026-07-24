@@ -179,6 +179,12 @@ Additional settled decisions (from the grill):
   bot could return as a practice mode later — not v1.)
 - **Spectator mode, replays-UI, sharing.** (The sim's determinism *enables*
   replays later, but a replay UI is not v1.)
+- **Art / visual intensity beyond a functional procedural baseline.** v1 uses
+  code-generated "programmer art" *intentionally* (ADR-0005) — it is the sequenced
+  plan, not a dropped ball. The dedicated art/intensity pass that chases the 90s-
+  commercial chaos is **Ticket 12, post-v1**, because chasing art before the
+  netcode is proven is the beautiful-desync trap. Pucks (triangle + star) remain
+  canonical identity throughout, just visually baseline in v1.
 
 ## Further notes
 

@@ -162,9 +162,9 @@ Octofire uses an **octagonal** board; the real game is a soccer-field rectangle
 ## Open vocabulary (terms the grill must still settle)
 
 - **Netcode model — DECIDED (ADR-0002): deterministic lockstep.** See ADR. The
-  open sub-questions are fixed-point format (Q48.16 vs Q20.12 vs custom),
-  input-delay tuning, and aim local-prediction — all settled when the sim
-  exists and in playtest.
+  fixed-point format is also settled (ADR-0004: Q48.16) and built (Ticket 1).
+  The remaining open sub-questions are input-delay tuning and aim
+  local-prediction — both settled in playtest.
 - **Engine — DECIDED (ADR-0002): Unity (C#, IL2CPP), fixed-point hand-written
   sim.** See ADR.
 - **Overdrive — DECIDED (ADR-0001): cut for v1.**

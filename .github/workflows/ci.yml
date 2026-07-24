@@ -10,9 +10,28 @@ permissions:
 
 jobs:
   headless-simulation:
-    name: Headless simulation
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    name: Headless simulation (${{ matrix.architecture }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+
+    strategy:
+      # Both legs always report. A green x86 leg standing next to a cancelled
+      # ARM one reads like cross-platform agreement without anything having
+      # checked for it.
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x86_64
+            runner: ubuntu-latest
+            machine: x86_64
+          - architecture: arm64
+            # GitHub's hosted arm64 Linux runners are free on public
+            # repositories and billed on paid plans for private ones. If this
+            # leg cannot start, that is the reason — and the answer is to fix
+            # the runner rather than to drop the leg, because this is the half
+            # of the matrix that proves the point.
+            runner: ubuntu-24.04-arm
+            machine: aarch64
 
     steps:
       - name: Check out repository
@@ -23,12 +42,23 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      # Without this, a runner label that quietly stopped meaning arm64 would
+      # leave the matrix running the same architecture twice and agreeing with
+      # itself.
+      - name: Confirm the runner's architecture
+        run: |
+          reported="$(uname -m)"
+          echo "Runner reports ${reported}; this leg requires ${{ matrix.machine }}."
+          test "${reported}" = "${{ matrix.machine }}"
+
       - name: Restore
         run: dotnet restore Crossfire.sln
 
       - name: Build
         run: dotnet build Crossfire.sln --configuration Release --no-restore
 
+      # Covers the fixed-point suite, the float-free guard with its poisoned
+      # counterpart, and the golden-vector hash that both legs must agree on.
       - name: Test
         run: >-
           dotnet test Crossfire.sln
@@ -41,5 +71,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: headless-simulation-results
+          name: headless-simulation-results-${{ matrix.architecture }}
           path: artifacts/test-results

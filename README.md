@@ -39,9 +39,14 @@ Director directs, Pocock's flow executes.
 
 ## Current state (2026-07-24)
 
-- **Ticket 0 foundation.** The repository now contains the Unity project,
-  engine-independent simulation package, fixed-step loop, headless test path,
-  and CI scaffold. Gameplay remains unimplemented.
+- **Tickets 0–1 complete.** The repository contains the Unity project, the
+  engine-independent simulation package, the fixed-step loop, the headless test
+  path, and the **Q48.16 fixed-point math library** the whole simulation will be
+  written in — scalar, vector and trigonometry, with a CI guard that fails the
+  build if floating-point arithmetic reaches it. Gameplay remains unimplemented.
+  Ticket 2 (the deterministic simulation core) is next; start from
+  [the Fix64 contract](docs/notes/fix64-contract.md) and
+  [the translation mapping](docs/notes/fixed-point-translation-mapping.md).
 - **Engine decided: Unity (C#, IL2CPP).** The simulation will be hand-written in
   **fixed-point (integer) math**, synchronized by **deterministic lockstep**.
   See [ADR-0002](docs/adr/0002-unity-fixed-point-lockstep.md). The determinism
@@ -78,10 +83,17 @@ Director directs, Pocock's flow executes.
   ```
 
   The same test source is visible to Unity's Edit Mode test runner. This keeps
-  the foundational sim seam testable without an Editor license in CI.
+  the foundational sim seam testable without an Editor license in CI. The one
+  exception is the float-free guard under `dotnet/Crossfire.Sim.Tests/Guards/`,
+  which reads compiled IL through an API that .NET 8 has and Unity's .NET
+  Standard 2.1 profile does not — it is a CI gate, not something the Editor
+  needs to run.
 - **Mobile builds:** Unity exposes `Crossfire > Build > Android` and
   `Crossfire > Build > iOS`. Both build entry points enforce IL2CPP and share
   the committed bootstrap scene. iOS player generation must run on macOS.
 
 CI runs the headless restore, build, and test path on every push and pull
-request. Ticket 3 will extend that path with the x86↔ARM desync harness.
+request, on **both an x86_64 and an arm64 runner**. Both legs compute the
+fixed-point golden-vector hash and compare it against the same committed
+constant, so they have to *agree* rather than merely both pass. Ticket 3 extends
+the same idea from arithmetic to full simulation state.
