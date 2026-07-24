@@ -1,4 +1,4 @@
-# Handoff — Crossfire v1, to Sol
+# Handoff — Crossfire v1, to the Senior Codesmith
 
 > **Compaction, not re-statement.** This carries the *live thread* — what the
 > project is, what's settled, what you're picking up, and what to reach for next.
@@ -105,12 +105,21 @@ artifacts for the next reader.
 
 ## What to reach for first
 
-Open `docs/tickets.md`. Start at **Ticket 0** (found the Unity project + repo
-baseline). Everything else is gated on it.
+**Ticket 0 is DONE** — commit `6344483`, audited by the Coordinator (excellent
+work; the engine-independent dual-build-path package is the standout decision).
+Your next ticket is **Ticket 1: the fixed-point math library.**
 
-When you finish a ticket: commit with an honest message, run the harness, and
-only then move on. When the session gets long, run `/handoff` logic (this doc) to
-compress the thread for the next session — reference the artifacts, don't
-re-copy them.
+**One thing settled since the original handoff — ADR-0004: the fixed-point format
+is Q48.16.** That decision is now made; Ticket 1 inherits it (don't re-litigate
+the format). The multiplication and division ops are the subtle backbone —
+Q48.16 × Q48.16 needs a shift-back that preserves precision without overflow;
+nail those. Remember: **no floats or doubles anywhere in this module**, enforced
+by a CI guard with a poison test (same pattern Ticket 3's desync harness will
+use). See Ticket 1 for the full scope.
+
+When you finish a ticket: commit with an honest message, run the suite, do the
+two-axis `/code-review` (you did this unprompted on Ticket 0 — keep it up), and
+only then move on. When the session gets long, run `/handoff` logic (this doc)
+to compress the thread — reference the artifacts, don't re-copy them.
 
 The current is the Creative Director's. Close the circuit.

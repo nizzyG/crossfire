@@ -45,3 +45,11 @@ What this makes easy, what it forecloses, and what we accept by choosing it.
   yield. Caveats: aim/shake signal separation is real engineering (prototype-
   first); a first-class touch-fallback scheme is mandatory for context &
   accessibility.
+- **[ADR-0004: Fixed-point format is Q48.16 (revisitable on evidence)](0004-fixed-point-format-q48-16.md)** —
+  Accepted 2026-07-24 (revisitable). 48 integer + 16 fractional bits in a signed
+  64-bit int. Chosen for overflow headroom (±140T makes silent overflow — a
+  desync source — essentially impossible at board-game scale) and Photon Quantum
+  precedent (the only commercial deterministic engine ships Q48.16 at scale).
+  32-bit formats (Rapture's Q20.12 lineage) rejected: weaker 2026 case for 32-bit
+  than 2014. Re-open only if re-tuning the prototype's physics from floats
+  reveals a precision problem Q48.16 can't represent.

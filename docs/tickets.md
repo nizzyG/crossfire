@@ -38,36 +38,50 @@ yet).
 
 ## Ticket 1 — The fixed-point math library
 **Spec stories:** 15, 16
-**ADRs:** 0002
+**ADRs:** 0002, 0004
 **Blocked by:** Ticket 0
 
-Decide fixed-point format (Q48.16 per Photon precedent, or Q20.12 per Rapture,
-or custom — settle at the ticket with a one-line ADR addendum). Implement the
-fixed-point primitives the sim needs: add/sub/mul/div, sqrt, sin/cos (table-
-based or polynomial — must be deterministic, so lookup tables are safest),
-vector2 ops, clamping, lerp. **All in integer math; no floats anywhere in this
-module.**
+**Format decided — ADR-0004: Q48.16** (48 integer + 16 fractional bits, signed
+64-bit). Do not re-litigate; re-open only via a new ADR if re-tuning physics
+reveals a precision problem.
+
+Implement the fixed-point primitives the sim needs, all in Q48.16 integer math:
+add/sub/mul/div, sqrt, sin/cos (**table-based or polynomial — must be
+deterministic, so lookup tables are the safest choice**; verify identical results
+x86↔ARM), vector2 ops (add, sub, mul by scalar, dot, length, normalize, lerp),
+clamping, and lerp. **No floats or doubles anywhere in this module.** The
+multiplication and division ops are the subtle ones — Q48.16 × Q48.16 needs a
+shift-back that preserves precision without overflow; get these exactly right,
+they are the backbone of the whole sim.
 
 **Done when:** the library passes unit tests on x86 *and* an ARM target with
 identical results; a CI guard fails the build if a `float`/`double` appears in
-the fixed-point module (static analysis or a Roslyn analyzer).
+the fixed-point module (static analysis or a Roslyn analyzer). Include a
+"poison" test that deliberately introduces a float and asserts the guard catches
+it — so we know the guard works (same pattern Ticket 3 will use for the desync
+harness).
 
 ---
 
 ## Ticket 2 — The deterministic simulation core (no rendering)
 **Spec stories:** 6, 13, 14, 15, 16
-**ADRs:** 0002
+**ADRs:** 0002, 0004
 **Blocked by:** Ticket 1
-**Reference teacher:** `crossfire-godot/scripts/match_simulation.gd` (port the
-*design*, rewrite in C#/fixed-point)
+**Reference teacher:** `crossfire-godot/scripts/match_simulation.gd` + `game_math.gd`
+(port the *design*, rewrite in C#/Q48.16 fixed-point)
+**READ FIRST:** [`docs/notes/fixed-point-translation-mapping.md`](notes/fixed-point-translation-mapping.md) —
+the Coordinator's pre-mapping of the prototype's float-heavy ops to Q48.16.
+Reads every subtle routine (`puck_projectile_response` especially) and tells you
+where the friction is, so you don't discover it mid-port.
 
-The heart of the project. A headless, fixed-point, fixed-timestep simulation of
-the canonical game: the octagonal (or canonical-rectangle — see note) board,
-two cannons, two pucks (triangle + star), projectiles, and the collision
-response (projectile-wall, projectile-puck, puck-puck, puck-wall). State
-advances on a deterministic tick given a stream of inputs (per-player: aim
-angle, fire events, reload events). This ticket ports the prototype's sim
-*logic* but **not** its floats — every value is fixed-point.
+The heart of the project. A headless, Q48.16 fixed-point, fixed-timestep
+simulation of the canonical game: the octagonal (or canonical-rectangle — see
+the mapping doc's board-shape note) board, two cannons, two pucks (triangle +
+star), projectiles, and the collision response (projectile-wall,
+projectile-puck, puck-puck, puck-wall). State advances on a deterministic tick
+given a stream of inputs (per-player: aim angle, fire events, reload events).
+This ticket ports the prototype's sim *logic* but **not** its floats — every
+value is Q48.16 fixed-point.
 
 **Done when:** given a recorded input stream, the sim produces a deterministic
 state sequence; the same input on x86 and ARM yields identical state (asserted
