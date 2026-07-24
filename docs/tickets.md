@@ -110,10 +110,11 @@ port begins, not retroactively.
 state sequence; the same input on x86 and ARM yields identical state (asserted
 by hash — see Ticket 3, but the sim must be structured to support it).
 
-*Board-shape note:* the prototype uses an octagonal board; the canon is a
-soccer-field rectangle (ADR-0003's fidelity table flagged this as cosmetic).
-Decide at the ticket: octagonal (Octofire's identity) or rectangle (canon-faithful).
-Low stakes either way — record the choice in CONTEXT.md.
+*Board-shape note (RESOLVED):* reading the prototype's actual vertices showed
+the "octagon" is already a tapered soccer field — narrow at the goals (±2.2),
+wide at midfield (±4.1) — and the taper does the 1987 dome's job of funnelling
+balls back toward the ends. Keeping it is *both* canon-faithful and the answer
+that preserves what the constants were tuned against. Recorded in CONTEXT.md.
 
 > **Status: DONE.** 96/96 tests pass on x86_64 and aarch64, the scripted match
 > folding to committed hash `0x78E73C3CE2423473` on both. The float guard now
@@ -142,18 +143,34 @@ Low stakes either way — record the choice in CONTEXT.md.
 ## Ticket 3 — The desync-detection CI harness (KEYSTONE)
 **Spec stories:** 16, 17
 **ADRs:** 0002
-**Blocked by:** Ticket 2
+**Blocked by:** Ticket 2 (DONE — sim core + `MatchStateHash` + `ScriptedMatch` seam in place)
+**READ FIRST:** [`docs/notes/desync-harness-design.md`](notes/desync-harness-design.md) —
+the Coordinator's design guide for the keystone. The load-bearing point: **the
+desync harness and the float guard prove different properties and need different
+poison tests.** A float poison tests the float guard (already built); the
+harness's poison must cause two runs to *diverge* in a way the guard wouldn't
+catch (iteration-order dependence, non-deterministic library calls). Read it as
+input, not instruction — your Tickets 1–2 judgment earned the benefit of the doubt.
 
 The single most important test in the project. Build the mechanism that
-*proves* determinism rather than hoping for it: record an input stream, replay
-it through the sim, hash the state at every tick, and assert byte-identical
-hashes between an **x86 host** and an **ARM device/emulator** in CI. Include a
-"poison" test that deliberately introduces a `float` op into the sim path and
-asserts the harness *catches* the divergence (so we know the harness works).
+*proves* determinism rather than hoping for it: replay a recorded input stream
+(Ticket 2's `ScriptedMatch`) through the sim on both an **x86 host** and an
+**ARM device/emulator** in CI, hashing state at every tick via `MatchStateHash`,
+and asserting byte-identical hashes. The seam is already designed for this —
+`MatchStateHash.Seed`/`Fold` let a whole-match replay fold with the same mixing
+as the per-tick hash.
 
-**Done when:** CI runs the harness on every commit; it's green on clean sim;
-it fails (red) on the poison test; the ARM leg runs on a real ARM target or a
-faithful emulator (not skipped).
+Include a poison test that deliberately causes two runs to **diverge** (see the
+guide — pick iteration-order or non-deterministic-call, *not* a float) and
+asserts the harness catches it. Keep Ticket 2's fairness-symmetry tests
+alongside the harness — they guard a property (fairness) the harness is blind to
+by construction. The keystone and the symmetry tests are complementary.
+
+**Done when:** CI runs the harness on every commit on both x86 and arm64; it's
+green on clean sim; it fails (red) on the poison test; the ARM leg runs on a
+real ARM target or a faithful emulator (not skipped). Ideally per-tick hash
+comparison at sampled ticks, so a divergence is locatable to a tick, not just
+"somewhere in 3000."
 
 ---
 

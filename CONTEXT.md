@@ -184,7 +184,14 @@ bounce off.
   reaches *that end of the board*, not by who fired it ("reload only the balls
   that come back to your side"). So your shots stock your opponent's tray and
   theirs stock yours. The mutual supply is the ammo economy's engine, and it's
-  why the dry state has teeth.
+  why the dry state has teeth. *(Creative Director ratified 2026-07-24: the
+  emergent strategic depth — firing fast literally arms your opponent — is a
+  feature of canon, not a bug to smooth over.)*
+- **Ball-ball collisions — KEPT for v1 (Creative Director ratified 2026-07-24).**
+  Projectiles colliding with each other in flight. Beyond the ticket's enumerated
+  four collisions, but part of the mid-air chaos that is brand identity (ADR-0003).
+  The O(n²) cost at 50+ projectiles is a tuning concern (spatial partitioning
+  later), not a reason to cut a feel-defining feature.
 - **Engine — DECIDED (ADR-0002): Unity (C#, IL2CPP), fixed-point hand-written
   sim.** See ADR.
 - **Overdrive — DECIDED (ADR-0001): cut for v1.**
