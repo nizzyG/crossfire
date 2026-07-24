@@ -46,10 +46,14 @@ Director directs, Pocock's flow executes.
   ammunition economy, and first-to-3 scoring — headless, on a fixed timestep,
   advanced purely by a stream of per-tick inputs. A CI guard fails the build if
   floating-point arithmetic reaches any of it.
-- **Next: Ticket 3, the desync-detection harness** — the project's keystone.
-  `MatchStateHash` and the recorded `ScriptedMatch` are the seams it builds on.
-  Start from [the Fix64 contract](docs/notes/fix64-contract.md) and
-  [the translation mapping](docs/notes/fixed-point-translation-mapping.md).
+- **Ticket 3 complete — the keystone stands.** The desync harness replays a
+  recorded input stream on both architectures and proves they simulate the same
+  match tick for tick. See [the keystone](#the-keystone--if-ci-goes-red-here-read-this-first)
+  below before touching the simulation.
+- **Next: Ticket 4, the lockstep networking core** — two sim instances
+  exchanging inputs in-process under simulated latency. Start from
+  [the Fix64 contract](docs/notes/fix64-contract.md) and
+  [the harness design guide](docs/notes/desync-harness-design.md).
 - **No rendering yet.** The simulation is real and playable by a program; it is
   not yet visible to a person. That is Ticket 10.
 - **Engine decided: Unity (C#, IL2CPP).** The simulation will be hand-written in
@@ -97,8 +101,32 @@ Director directs, Pocock's flow executes.
   `Crossfire > Build > iOS`. Both build entry points enforce IL2CPP and share
   the committed bootstrap scene. iOS player generation must run on macOS.
 
-CI runs the headless restore, build, and test path on every push and pull
-request, on **both an x86_64 and an arm64 runner**. Both legs compute the
-fixed-point golden-vector hash and compare it against the same committed
-constant, so they have to *agree* rather than merely both pass. Ticket 3 extends
-the same idea from arithmetic to full simulation state.
+## The keystone — if CI goes red here, read this first
+
+CI runs on every push and pull request, on **both an x86_64 and an arm64
+runner**. Beyond the usual build-and-test, it runs the **desync harness**: both
+legs replay one recorded input stream through the simulation, hash the state
+after every tick, and are checked two ways.
+
+| Check | Catches |
+|---|---|
+| Each leg's digest matches a committed constant | Either architecture drifting from known-good — including both drifting *together*, which comparing them to each other would miss |
+| The two legs' per-tick traces are byte-identical | The architectures disagreeing, and **on which tick** |
+
+**A red keystone is the most important signal in this project.** It means the
+simulation is no longer a function of its inputs, so two phones can play
+different matches from the same moves and nothing will correct it. The failure
+names the first divergent tick — start there.
+
+Do not weaken the assertion, do not re-record the expected digest to make it
+pass, and do not carry on past it. If the digest changed on *both* legs
+identically, the physics changed: re-derive it deliberately and say so in the
+commit. If the legs disagree with *each other*, that is a genuine desync. If you
+cannot find the cause, that is a reason to stop and surface it.
+
+**What a green keystone does not tell you:** that the game is *fair*. Two runs
+can agree perfectly about a board that treats its two halves differently —
+Ticket 2 shipped exactly that bug, and the harness was green throughout. Fairness
+is guarded separately by the symmetry tests in `MatchDeterminismTests`. The two
+are complementary; neither substitutes for the other. See
+[the harness design guide](docs/notes/desync-harness-design.md).

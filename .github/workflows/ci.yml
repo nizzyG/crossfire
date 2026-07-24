@@ -12,7 +12,7 @@ jobs:
   headless-simulation:
     name: Headless simulation (${{ matrix.architecture }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     strategy:
       # Both legs always report. A green x86 leg standing next to a cancelled
@@ -58,8 +58,11 @@ jobs:
         run: dotnet build Crossfire.sln --configuration Release --no-restore
 
       # Covers the fixed-point suite, the float-free guard with its poisoned
-      # counterpart, and the golden-vector hash that both legs must agree on.
+      # counterpart, the fairness-symmetry tests, and the desync harness — which
+      # also writes this architecture's per-tick trace for the agreement job.
       - name: Test
+        env:
+          CROSSFIRE_TRACE_PATH: ${{ github.workspace }}/artifacts/determinism/trace.txt
         run: >-
           dotnet test Crossfire.sln
           --configuration Release
@@ -73,3 +76,73 @@ jobs:
         with:
           name: headless-simulation-results-${{ matrix.architecture }}
           path: artifacts/test-results
+
+      - name: Upload determinism trace
+        uses: actions/upload-artifact@v4
+        with:
+          name: determinism-trace-${{ matrix.architecture }}
+          path: artifacts/determinism/trace.txt
+          # A missing trace must fail here. The agreement job comparing two
+          # files that are not there would otherwise pass.
+          if-no-files-found: error
+
+  determinism-agreement:
+    name: Determinism agreement (x86_64 against arm64)
+    runs-on: ubuntu-latest
+    needs: headless-simulation
+    timeout-minutes: 5
+
+    steps:
+      - name: Download the x86_64 trace
+        uses: actions/download-artifact@v4
+        with:
+          name: determinism-trace-x86_64
+          path: traces/x86_64
+
+      - name: Download the arm64 trace
+        uses: actions/download-artifact@v4
+        with:
+          name: determinism-trace-arm64
+          path: traces/arm64
+
+      # THE KEYSTONE. Two architectures replayed one recorded input stream and
+      # hashed the simulation state after every tick. If these two files differ,
+      # the two machines played different matches from the same inputs —
+      # lockstep is unsound and everything built on it is too.
+      - name: Compare the two architectures tick for tick
+        run: |
+          set -euo pipefail
+
+          left="traces/x86_64/trace.txt"
+          right="traces/arm64/trace.txt"
+
+          for file in "${left}" "${right}"; do
+            if [ ! -s "${file}" ]; then
+              echo "::error::${file} is missing or empty; there is nothing to compare."
+              exit 1
+            fi
+          done
+
+          if cmp -s "${left}" "${right}"; then
+            echo "The two architectures simulated the same match, tick for tick."
+            head -n 3 "${left}"
+            exit 0
+          fi
+
+          line="$(awk 'NR==FNR { a[NR] = $0; next } a[FNR] != $0 { print FNR; exit }' "${left}" "${right}")"
+
+          # Three header lines precede the hashes, so line four holds tick zero.
+          if [ -n "${line}" ] && [ "${line}" -ge 4 ]; then
+            tick=$(( line - 4 ))
+            echo "::error::DESYNC. x86_64 and arm64 diverged at tick ${tick}."
+            echo "  x86_64: $(sed -n "${line}p" "${left}")"
+            echo "  arm64:  $(sed -n "${line}p" "${right}")"
+            echo "Every tick before ${tick} agreed, so the cause is in that tick."
+          else
+            echo "::error::DESYNC. The two traces differ in their headers."
+            diff "${left}" "${right}" | head -n 10 || true
+          fi
+
+          echo "This is the most important failure in the project. Find the"
+          echo "divergence — do not re-record the expected digest to match it."
+          exit 1

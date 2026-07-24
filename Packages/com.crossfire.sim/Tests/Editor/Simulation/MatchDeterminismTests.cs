@@ -1,6 +1,5 @@
 #nullable enable
 
-using System.Globalization;
 using Crossfire.Sim.FixedPoint;
 using Crossfire.Sim.Simulation;
 using Crossfire.Sim.Tests.FixedPoint;
@@ -9,65 +8,31 @@ using NUnit.Framework;
 namespace Crossfire.Sim.Tests.Simulation
 {
     /// <summary>
-    /// The property the whole project is built to have: the same inputs produce
-    /// the same match, every time, everywhere.
+    /// The properties the desync harness is blind to.
     /// </summary>
+    /// <remarks>
+    /// Agreement between two runs is the keystone's job and lives in
+    /// <c>DesyncHarnessTests</c>. What is left here is everything a green
+    /// keystone would not tell you: that the simulation is fair, that a state
+    /// can be branched, that the recording it replays is worth replaying. Two
+    /// runs can agree perfectly about an unfair board — Ticket 2 shipped exactly
+    /// that for an afternoon — so these are complementary to the harness, not
+    /// redundant with it.
+    /// </remarks>
     [TestFixture]
     public sealed class MatchDeterminismTests
     {
         /// <summary>
-        /// Spec story 16. Two simulations, no shared state, one input stream —
-        /// they must not diverge for a single tick.
-        /// </summary>
-        [Test]
-        public void TwoInstancesFedTheSameInputsNeverDiverge()
-        {
-            var first = ScriptedMatch.PlayTickHashes();
-            var second = ScriptedMatch.PlayTickHashes();
-
-            Assert.That(first.Length, Is.EqualTo(ScriptedMatch.Ticks));
-
-            for (var tick = 0; tick < first.Length; tick++)
-            {
-                // Report the first tick that differs rather than the last: a
-                // desync is only diagnosable at the moment it opens.
-                Assert.That(second[tick], Is.EqualTo(first[tick]), "diverged on tick " + tick);
-            }
-        }
-
-        /// <summary>
-        /// The cross-platform assertion, and the miniature of what Ticket 3
-        /// will do on a device.
-        /// </summary>
-        [Test]
-        public void TheScriptedMatchFoldsToTheCommittedHash()
-        {
-            var actual = ScriptedMatch.FoldedHash();
-
-            Assert.That(
-                actual,
-                Is.EqualTo(ScriptedMatch.ExpectedHash),
-                "The scripted match folded to 0x"
-                + actual.ToString("X16", CultureInfo.InvariantCulture)
-                + " rather than the committed 0x"
-                + ScriptedMatch.ExpectedHash.ToString("X16", CultureInfo.InvariantCulture)
-                + ". Differing between the x86 and ARM legs means the two "
-                + "architectures no longer simulate the same match. Differing on "
-                + "both means the physics changed.");
-        }
-
-        /// <summary>
-        /// A recording that never made anything happen would pass every test
-        /// above it while proving nothing.
+        /// The recording the keystone replays has to be worth replaying: a tape
+        /// where nothing happens would satisfy the harness while proving nothing.
+        /// The ammunition count is the sharpest single check that the match was
+        /// coherent throughout — forty steel balls went in and forty are still
+        /// accounted for, wherever they ended up.
         /// </summary>
         [Test]
         public void TheScriptedMatchIsActuallyEventful()
         {
-            var hashes = ScriptedMatch.PlayTickHashes();
             var state = ScriptedMatch.PlayToEnd();
-
-            Assert.That(hashes[0], Is.Not.EqualTo(hashes[hashes.Length - 1]),
-                "the state moved");
 
             var goals = state.Player(PlayerSlot.Bottom).Score
                 + state.Player(PlayerSlot.Top).Score;

@@ -12,17 +12,19 @@ namespace Crossfire.Sim.Tests.Simulation
     /// </summary>
     /// <remarks>
     /// <para>
-    /// This is the recorded input stream Ticket 2 is measured against, and the
-    /// shape Ticket 3's harness will replay on a device. Two players sweeping
-    /// their cannons, firing constantly and reloading whenever they can — busy
-    /// enough that balls collide with balls, pucks with balls, pucks with pucks
-    /// and everything with the walls, and long enough that goals land and
-    /// rounds reset.
+    /// This is the tape the desync harness replays — the recorded input stream
+    /// the keystone is measured against. Two players sweeping their cannons,
+    /// firing constantly and reloading whenever they can: busy enough that balls
+    /// collide with balls, pucks with balls, pucks with pucks and everything with
+    /// the walls, and long enough that goals land and rounds reset.
     /// </para>
     /// <para>
-    /// The inputs are pseudo-random, but the simulation is not: the sequence
-    /// comes from a seeded generator that produces the same numbers on any
-    /// machine, so the whole match is a pure function of the seed.
+    /// The inputs are pseudo-random, but the match is not: the sequence comes
+    /// from a seeded generator that produces the same numbers on any machine, so
+    /// the whole recording is a pure function of the seed. When Ticket 5 can
+    /// capture a real match, a recording of one belongs here beside this — a
+    /// synthetic tape exercises the physics thoroughly but has never had a human
+    /// deciding what to do next.
     /// </para>
     /// </remarks>
     internal static class ScriptedMatch
@@ -31,66 +33,44 @@ namespace Crossfire.Sim.Tests.Simulation
         internal const int Ticks = 3000;
 
         /// <summary>
-        /// What the match hashes to on every platform.
+        /// What replaying this recording must fold to, on every platform.
         /// </summary>
         /// <remarks>
         /// The x86 and ARM continuous-integration legs both compute this. Two
         /// green legs would not prove they agree; matching a number written down
-        /// in advance does.
+        /// in advance does — and it also catches both legs drifting together,
+        /// which comparing them against each other would not.
         /// </remarks>
-        internal const ulong ExpectedHash = 0x78E73C3CE2423473UL;
+        internal const ulong ExpectedDigest = 0x78E73C3CE2423473UL;
 
         private const ulong Seed = 0x6A09E667F3BCC908UL;
 
-        /// <summary>Plays the recording and returns the state hash after each tick.</summary>
-        internal static ulong[] PlayTickHashes()
+        /// <summary>The recording, as the stream of inputs it is.</summary>
+        internal static TickInput[] Tape()
         {
-            var simulation = MatchSimulation.CreateInitial();
             var sampler = new DeterministicSampler(Seed);
-            var hashes = new ulong[Ticks];
+            var tape = new TickInput[Ticks];
 
             for (var tick = 0; tick < Ticks; tick++)
             {
-                simulation.Advance(NextInput(sampler, tick));
-                hashes[tick] = MatchStateHash.Compute(simulation.State);
+                tape[tick] = NextInput(sampler, tick);
             }
 
-            return hashes;
+            return tape;
         }
 
-        /// <summary>Plays the recording and returns the final state.</summary>
+        /// <summary>Plays the recording and returns the state it ended in.</summary>
         internal static MatchState PlayToEnd()
         {
             var simulation = MatchSimulation.CreateInitial();
-            var sampler = new DeterministicSampler(Seed);
+            var tape = Tape();
 
-            for (var tick = 0; tick < Ticks; tick++)
+            for (var tick = 0; tick < tape.Length; tick++)
             {
-                simulation.Advance(NextInput(sampler, tick));
+                simulation.Advance(tape[tick]);
             }
 
             return simulation.State;
-        }
-
-        /// <summary>
-        /// Every tick's hash folded into one number — the whole history, not
-        /// just where it ended up.
-        /// </summary>
-        /// <remarks>
-        /// Comparing final states would miss a divergence that opened up and
-        /// closed again, which is exactly the kind a fixed-point rounding
-        /// difference produces.
-        /// </remarks>
-        internal static ulong FoldedHash()
-        {
-            var hash = MatchStateHash.Seed;
-
-            foreach (var tickHash in PlayTickHashes())
-            {
-                hash = MatchStateHash.Fold(hash, tickHash);
-            }
-
-            return hash;
         }
 
         private static TickInput NextInput(DeterministicSampler sampler, int tick)
