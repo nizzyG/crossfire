@@ -176,18 +176,29 @@ comparison at sampled ticks, so a divergence is locatable to a tick, not just
 
 ## Ticket 4 — The lockstep networking core (two local instances)
 **Spec stories:** 2, 16, 17
-**ADRs:** 0002
-**Blocked by:** Ticket 3
+**ADRs:** 0002, 0003
+**Blocked by:** Ticket 3 (DONE — keystone stands, determinism verified in CI)
+**READ FIRST:** [`docs/notes/lockstep-feel.md`](notes/lockstep-feel.md) — light
+prep. The one Crossfire-specific insight worth not rediscovering: the reload
+rhythm is a natural latency buffer, so input-delay is felt on *aim* (continuous,
+needs local prediction) but nearly invisible on *fire* (discrete) and *reload*
+(the gap is dead time). Don't fall into the classic "minimize delay everywhere"
+trap; tune for *perceived* delay.
 
 The lockstep plumbing, tested without real networks. Two sim instances run
 in-process, exchange inputs over an in-process channel with *simulated* latency
 and jitter, and both must arrive at identical state. Implement the input-delay
 buffer (tunable) and the "both peers have input for tick N → advance" gate.
-This ticket does NOT touch sockets or real transport — that's Ticket 6.
+This ticket does NOT touch sockets or real transport — that's Ticket 6. Build
+the buffer to *tolerate* jitter (absorb a late packet by holding a tick), not
+just steady delay — but leave reconnect/pause-on-gap logic to Ticket 6.
 
 **Done when:** two local instances play a deterministic match from identical
 initial state, under simulated latency/jitter, with zero divergence; the
 input-delay value is tunable and its effect on responsiveness is observable.
+The feel bar is soft at this stage (no screen yet) — get the plumbing working
+and roughly responsive; fine feel-tuning defers to playtest once presentation
+exists (Ticket 7+).
 
 ---
 
