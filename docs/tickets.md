@@ -115,6 +115,28 @@ soccer-field rectangle (ADR-0003's fidelity table flagged this as cosmetic).
 Decide at the ticket: octagonal (Octofire's identity) or rectangle (canon-faithful).
 Low stakes either way — record the choice in CONTEXT.md.
 
+> **Status: DONE.** 96/96 tests pass on x86_64 and aarch64, the scripted match
+> folding to committed hash `0x78E73C3CE2423473` on both. The float guard now
+> covers the whole `Crossfire.Sim` namespace.
+>
+> Decisions settled and recorded in CONTEXT.md: **board shape** (keep the
+> prototype's outline — reading the vertices showed it is already a tapered
+> soccer field, not a stop sign, and the taper does the dome's funnelling job);
+> **aim is an input, not computed** (so no `atan2` in the sim at all); **trays
+> are fed by board end, not by who fired** (the rulebook's rule).
+>
+> One real defect found and fixed by the mirror-symmetry test: the wall resolver
+> pushed a body out of each violated edge in sequence, feeding each result into
+> the next, which made the outcome depend on the order the edges happen to be
+> listed. A body in the bottom-left corner came out somewhere its reflection in
+> the top-right did not — a *fairness* bug, invisible to any determinism test,
+> because both peers would have agreed about it perfectly. Corrections are now
+> accumulated against the incoming state. See `Collisions.ResolveWall`.
+>
+> Deliberately excluded: hit-stop and camera shake (presentation, per the
+> translation mapping), Overdrive's rules multipliers (ADR-0001), ammo venting
+> and starvation warnings (Octofire inventions, not canon).
+
 ---
 
 ## Ticket 3 — The desync-detection CI harness (KEYSTONE)

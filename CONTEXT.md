@@ -153,9 +153,18 @@ how that translates to a touch screen is an open transposition question (the
 prototype's answer was "magazine + reload button," which is a *gamified* answer,
 not a *faithful* one).
 
-### Board shape
-Octofire uses an **octagonal** board; the real game is a soccer-field rectangle
-(with dome/slope variants). Cosmetic, but part of the identity.
+### Board shape — SETTLED (Ticket 2): keep the prototype's outline
+Framed as "octagon vs. canonical rectangle," the choice mostly dissolved on
+reading the prototype's actual vertices. Its board is **28 long and 8.2 across
+at midfield, tapering to 4.4 at each end** — a soccer field with its corners
+cut, not a stop sign. The taper also does real work: it funnels balls and pucks
+back toward the ends instead of letting them sit dead in a corner, which is the
+job the 1987 edition's dome does physically.
+
+So keeping it is *both* the canon-faithful answer and the one that preserves
+what the prototype's physics constants were tuned against. Revisit at Ticket 10,
+when the board becomes something players look at rather than something pucks
+bounce off.
 
 ---
 
@@ -165,6 +174,17 @@ Octofire uses an **octagonal** board; the real game is a soccer-field rectangle
   fixed-point format is also settled (ADR-0004: Q48.16) and built (Ticket 1).
   The remaining open sub-questions are input-delay tuning and aim
   local-prediction — both settled in playtest.
+- **Aim — SETTLED (Ticket 2): an input, not a computed value.** The translation
+  mapping left open whether the sim should turn a cannon toward a target itself.
+  It does not. The player's tilt produces an angle, the angle arrives in the
+  input stream, and the sim only decides how far the cannon may swing (±42°).
+  This keeps `atan2` out of the deterministic path entirely and matches
+  ADR-0003: the phone's attitude *is* the aim.
+- **Ball trays — the rulebook's rule, implemented.** A tray is fed by whatever
+  reaches *that end of the board*, not by who fired it ("reload only the balls
+  that come back to your side"). So your shots stock your opponent's tray and
+  theirs stock yours. The mutual supply is the ammo economy's engine, and it's
+  why the dry state has teeth.
 - **Engine — DECIDED (ADR-0002): Unity (C#, IL2CPP), fixed-point hand-written
   sim.** See ADR.
 - **Overdrive — DECIDED (ADR-0001): cut for v1.**

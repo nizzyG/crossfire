@@ -39,14 +39,19 @@ Director directs, Pocock's flow executes.
 
 ## Current state (2026-07-24)
 
-- **Tickets 0–1 complete.** The repository contains the Unity project, the
-  engine-independent simulation package, the fixed-step loop, the headless test
-  path, and the **Q48.16 fixed-point math library** the whole simulation will be
-  written in — scalar, vector and trigonometry, with a CI guard that fails the
-  build if floating-point arithmetic reaches it. Gameplay remains unimplemented.
-  Ticket 2 (the deterministic simulation core) is next; start from
-  [the Fix64 contract](docs/notes/fix64-contract.md) and
+- **Tickets 0–2 complete.** The repository contains the Unity project, the
+  engine-independent simulation package, the **Q48.16 fixed-point math library**
+  (scalar, vector, trigonometry), and the **deterministic simulation core**: the
+  board, two cannons, two pucks, projectiles, all four collision responses, the
+  ammunition economy, and first-to-3 scoring — headless, on a fixed timestep,
+  advanced purely by a stream of per-tick inputs. A CI guard fails the build if
+  floating-point arithmetic reaches any of it.
+- **Next: Ticket 3, the desync-detection harness** — the project's keystone.
+  `MatchStateHash` and the recorded `ScriptedMatch` are the seams it builds on.
+  Start from [the Fix64 contract](docs/notes/fix64-contract.md) and
   [the translation mapping](docs/notes/fixed-point-translation-mapping.md).
+- **No rendering yet.** The simulation is real and playable by a program; it is
+  not yet visible to a person. That is Ticket 10.
 - **Engine decided: Unity (C#, IL2CPP).** The simulation will be hand-written in
   **fixed-point (integer) math**, synchronized by **deterministic lockstep**.
   See [ADR-0002](docs/adr/0002-unity-fixed-point-lockstep.md). The determinism

@@ -15,7 +15,17 @@ namespace Crossfire.Sim.Tests.Guards
     [TestFixture]
     public sealed class FloatFreeAssemblyGuardTests
     {
-        private const string GuardedNamespace = "Crossfire.Sim.FixedPoint";
+        /// <summary>
+        /// The whole simulation, not just the fixed-point module.
+        /// </summary>
+        /// <remarks>
+        /// Ticket 1 scoped this to <c>Crossfire.Sim.FixedPoint</c> because that
+        /// was all there was. Widening it before Ticket 2 writes its first
+        /// simulation type means every one of them is policed from the moment it
+        /// exists — a float that never compiles is cheaper than a float found
+        /// later by bisecting a hash mismatch.
+        /// </remarks>
+        private const string GuardedNamespace = "Crossfire.Sim";
 
         private const string PoisonedNamespace = "Crossfire.Sim.Tests.Guards.Poison";
 
