@@ -14,15 +14,17 @@
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
 
+# Headless .NET build/test output (the projects themselves are committed below).
+**/[Bb]in/
+**/[Oo]bj/
+/[Tt]est[Rr]esults/
+/artifacts/
+
 # Build outputs (APK, IPA, AAB, app bundles, Xcode project)
 *.apk
 *.aab
 *.ipa
 *.app
-*.exe
-*.dll
-*.so
-*.dylib
 # Unity-generated Xcode / Gradle export projects
 /Builds/
 /Export/
@@ -44,9 +46,12 @@ sysinfo.txt
 *.user
 *.userosscache
 *.sln.docstates
-# The .csproj/.sln themselves: Unity regenerates them. Common to ignore.
+# Unity-generated project files stay ignored. The explicit exceptions below are
+# hand-maintained, headless test projects that compile the shared sim package.
 *.csproj
 *.sln
+!Crossfire.sln
+!dotnet/**/*.csproj
 *.unityproj
 *.userprefs
 

@@ -1,0 +1,27 @@
+* text=auto
+
+# Keep source and Unity's text serialization stable across Windows and macOS.
+.gitattributes text eol=lf
+.gitignore text eol=lf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.sln text eol=lf
+*.asmdef text eol=lf
+*.json text eol=lf
+*.txt text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.unity text eol=lf
+*.asset text eol=lf
+*.meta text eol=lf
+*.md text eol=lf
+
+# Empty Unity YAML values are serialized with a trailing space by the Editor.
+*.unity whitespace=-blank-at-eol
+*.asset whitespace=-blank-at-eol
+*.meta whitespace=-blank-at-eol
+
+# Preserve Windows-native script conventions when they are introduced.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

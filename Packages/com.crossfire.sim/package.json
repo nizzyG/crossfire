@@ -1,0 +1,10 @@
+{
+  "name": "com.crossfire.sim",
+  "version": "0.1.0",
+  "displayName": "Crossfire Deterministic Simulation",
+  "description": "Engine-independent authoritative simulation code and its headless tests.",
+  "unity": "6000.3",
+  "author": {
+    "name": "Crossfire"
+  }
+}

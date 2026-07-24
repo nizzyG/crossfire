@@ -37,9 +37,11 @@ A **Coordinator** (GLM-5.2) closes the circuit between the Creative Director and
 the forge. There is no Council — the Coordinator synthesizes, the Creative
 Director directs, Pocock's flow executes.
 
-## The founding state (2026-07-24)
+## Current state (2026-07-24)
 
-- **Greenfield.** No code yet. The directory and fresh git were created today.
+- **Ticket 0 foundation.** The repository now contains the Unity project,
+  engine-independent simulation package, fixed-step loop, headless test path,
+  and CI scaffold. Gameplay remains unimplemented.
 - **Engine decided: Unity (C#, IL2CPP).** The simulation will be hand-written in
   **fixed-point (integer) math**, synchronized by **deterministic lockstep**.
   See [ADR-0002](docs/adr/0002-unity-fixed-point-lockstep.md). The determinism
@@ -63,3 +65,23 @@ Director directs, Pocock's flow executes.
 | `docs/reference-skills/` | Pocock's `SKILL.md` files, referenced by hand. |
 | `.scratch/` | Local issue-tracker scratch space (Pocock's local-markdown mode). |
 | `AGENTS.md` | The rules any agent or contributor reads on entry. |
+
+## Development baseline
+
+- **Unity:** `6000.3.20f1` (Unity 6.3 LTS), with Android and iOS build support.
+  The authoritative simulation lives in the engine-independent
+  `Packages/com.crossfire.sim` package; Unity presentation code consumes it.
+- **Headless tests:** install the .NET 8 SDK, then run:
+
+  ```powershell
+  dotnet test Crossfire.sln
+  ```
+
+  The same test source is visible to Unity's Edit Mode test runner. This keeps
+  the foundational sim seam testable without an Editor license in CI.
+- **Mobile builds:** Unity exposes `Crossfire > Build > Android` and
+  `Crossfire > Build > iOS`. Both build entry points enforce IL2CPP and share
+  the committed bootstrap scene. iOS player generation must run on macOS.
+
+CI runs the headless restore, build, and test path on every push and pull
+request. Ticket 3 will extend that path with the x86↔ARM desync harness.

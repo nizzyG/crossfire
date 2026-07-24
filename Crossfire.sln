@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Crossfire.Sim", "dotnet\Crossfire.Sim\Crossfire.Sim.csproj", "{DC139FA3-08D1-47B2-9F54-9A2A20906D54}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Crossfire.Sim.Tests", "dotnet\Crossfire.Sim.Tests\Crossfire.Sim.Tests.csproj", "{68CAAB07-440D-4C92-AE3B-D0D346B44921}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{DC139FA3-08D1-47B2-9F54-9A2A20906D54}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DC139FA3-08D1-47B2-9F54-9A2A20906D54}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DC139FA3-08D1-47B2-9F54-9A2A20906D54}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DC139FA3-08D1-47B2-9F54-9A2A20906D54}.Release|Any CPU.Build.0 = Release|Any CPU
+		{68CAAB07-440D-4C92-AE3B-D0D346B44921}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{68CAAB07-440D-4C92-AE3B-D0D346B44921}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{68CAAB07-440D-4C92-AE3B-D0D346B44921}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{68CAAB07-440D-4C92-AE3B-D0D346B44921}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,16 @@
+{
+  "name": "Crossfire.Unity.Runtime",
+  "rootNamespace": "Crossfire.Unity.Runtime",
+  "references": [
+    "Crossfire.Sim"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
