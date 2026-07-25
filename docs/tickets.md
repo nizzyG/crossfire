@@ -200,6 +200,35 @@ The feel bar is soft at this stage (no screen yet) — get the plumbing working
 and roughly responsive; fine feel-tuning defers to playtest once presentation
 exists (Ticket 7+).
 
+> **Status: DONE.** 126/126 on x86_64 and aarch64. The headline assertion is
+> stronger than "the two peers agree": a match played across a delayed, jittery,
+> out-of-order link folds to **the keystone's own committed digest**
+> `0x78E73C3CE2423473` — the same number a single simulation replaying the same
+> tape produces with no network at all. Verified under five profiles including
+> instant, steady-beyond-the-delay, and jitter wide enough to reorder packets
+> (asserted, not assumed: the test fails if the link didn't actually reorder any).
+>
+> **Finding worth carrying to Ticket 5: there is a startup stall no input delay
+> can remove.** The first packets still take a full latency to cross, and until
+> they land neither peer holds the other's opening intent. Sending ahead buys
+> time for packets *already in flight*; it cannot make the first one arrive
+> sooner. So the cost is exactly `latency` steps, paid once, at the start — which
+> is Ticket 5's connect-and-start handshake, and the right place for it. A player
+> expects a beat between "connected" and "go", and expects nothing of the sort
+> mid-rally.
+>
+> Built beyond the plumbing, both justified by ADR-0002 and the feel note:
+> **local aim prediction** (presentation-only, clamped exactly as the sim clamps,
+> structurally unable to reach the sim — asserted) and **bounded catch-up** at 2
+> ticks per step, so a peer recovers from jitter without the match visibly
+> lurching. Both make input delay's effect *measurable* headlessly rather than a
+> matter of feel: stalled steps, total steps, and the predicted-versus-confirmed
+> aim gap.
+>
+> Left to Ticket 6 deliberately: `InputTimeline` grows unbounded. Bounding it to
+> a window raises a question this ticket cannot answer honestly — what to do with
+> a packet from outside the window — and that is reconnection behaviour.
+
 ---
 
 ## Ticket 5 — Match lifecycle (connect, start, score, end)

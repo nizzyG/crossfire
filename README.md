@@ -50,10 +50,14 @@ Director directs, Pocock's flow executes.
   recorded input stream on both architectures and proves they simulate the same
   match tick for tick. See [the keystone](#the-keystone--if-ci-goes-red-here-read-this-first)
   below before touching the simulation.
-- **Next: Ticket 4, the lockstep networking core** — two sim instances
-  exchanging inputs in-process under simulated latency. Start from
-  [the Fix64 contract](docs/notes/fix64-contract.md) and
-  [the harness design guide](docs/notes/desync-harness-design.md).
+- **Ticket 4 complete — lockstep works.** Two peers exchange tick-stamped intent
+  over a link with dial-able latency and jitter, and play a match that folds to
+  the keystone's own digest. The network is proven unable to change the match,
+  rather than merely to change it the same way twice.
+- **Next: Ticket 5, match lifecycle** — connect, ready, start, score, end, with
+  both peers agreeing on every transition at the same sim tick. Note the startup
+  stall Ticket 4 turned up: the opening exchange costs one full latency that no
+  input delay can absorb, and the connect handshake is where it belongs.
 - **No rendering yet.** The simulation is real and playable by a program; it is
   not yet visible to a person. That is Ticket 10.
 - **Engine decided: Unity (C#, IL2CPP).** The simulation will be hand-written in
