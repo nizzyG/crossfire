@@ -59,11 +59,32 @@ Director directs, Pocock's flow executes.
   tick; either player can quit and both end cleanly. Quitting travels as a
   tick-stamped input, because leaving deliberately is intent and intent is what
   lockstep already carries.
-- **Next: Ticket 6, real transport** — two physical devices over a real network,
-  via the simplest relay that works. `IInputChannel` is the seam it replaces;
-  everything above it is transport-agnostic. It also owns the question Ticket 5
-  deliberately did not answer: what to do about a *gap* in the input stream, as
-  opposed to a player who says they are leaving.
+- **Ticket 6 — transport built, two-device run outstanding.** The LAN relay, the
+  socket channel and the gap handling are done and tested: a full match plays
+  over real TCP through the real relay and matches the canonical match tick for
+  tick. What has *not* happened is two phones — that needs a build on a device,
+  which is a hands-on step. See [playing on two devices](#playing-on-two-devices).
+- **Next: Ticket 7, motion controls** — tilt to aim, tap to fire, on a real
+  device.
+
+## Playing on two devices
+
+Both phones and the PC on the same wifi. On the PC:
+
+```bash
+dotnet run --project tools/Crossfire.Tools.Relay
+```
+
+It prints the addresses a phone can reach and the firewall command if it cannot.
+Point both devices at one of those — **not** `127.0.0.1`, which on a phone means
+the phone. The relay seats exactly two players and tells each which end of the
+board it is, so there is nothing to configure per device.
+
+**What LAN testing proves, and what it does not.** It proves two devices exchange
+lockstep inputs over real sockets and reach the same match. It says nothing about
+carrier NAT, cellular jitter, or a radio going to sleep in a pocket — those are
+real mobile conditions and this relay never sees them. Trinity risk #2 is not
+retired by a green LAN run.
 - **No rendering yet.** The simulation is real and playable by a program; it is
   not yet visible to a person. That is Ticket 10.
 - **Engine decided: Unity (C#, IL2CPP).** The simulation will be hand-written in

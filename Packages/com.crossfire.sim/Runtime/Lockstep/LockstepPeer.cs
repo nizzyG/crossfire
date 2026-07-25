@@ -116,8 +116,61 @@ namespace Crossfire.Sim.Lockstep
             get { return Simulation.State.Tick; }
         }
 
+        /// <summary>
+        /// How many steps of silence before the opponent is presumed gone.
+        /// </summary>
+        /// <remarks>
+        /// Two seconds at the simulation's tick rate. Long enough that ordinary
+        /// jitter, a wifi hiccup or a backgrounded app never trips it; short
+        /// enough that a player staring at a frozen board is told what is
+        /// happening while they still care.
+        /// </remarks>
+        public const int DefaultSilenceThresholdSteps = 2 * SimulationSettings.TicksPerSecond;
+
         /// <summary>Steps spent waiting for intent that had not arrived.</summary>
         public int StalledSteps { get; private set; }
+
+        /// <summary>
+        /// Steps spent waiting <em>in a row</em>, which is the number that says
+        /// something is wrong rather than merely slow.
+        /// </summary>
+        public int ConsecutiveStalledSteps { get; private set; }
+
+        /// <summary>
+        /// Whether the opponent has been quiet long enough to presume they are
+        /// gone.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// A <em>gap</em> — a connection dropping — is not the same thing as a
+        /// <em>quit</em>. A player who leaves deliberately sends intent saying
+        /// so, and the match ends on a tick both peers agree about. A phone that
+        /// falls off the wifi sends nothing at all, and there is no tick to
+        /// agree about because nothing happened. The honest response is to hold:
+        /// the peer keeps waiting, the simulation does not advance, and this
+        /// says the wait has gone on long enough to tell the player about.
+        /// </para>
+        /// <para>
+        /// Notice this needs nothing from the transport. Silence is prolonged
+        /// stalling, and stalling is already how a peer behaves when intent has
+        /// not arrived — so this works identically over a socket and over the
+        /// in-process link, which is what makes it testable without two phones
+        /// and somebody to unplug one.
+        /// </para>
+        /// <para>
+        /// Nothing here recovers. Reconnecting and resuming is a later concern
+        /// (spec story 19); pausing and saying so is Ticket 6's honest answer,
+        /// and it has the property that matters — it cannot desync, because
+        /// nothing advances.
+        /// </para>
+        /// </remarks>
+        public bool OpponentSilent
+        {
+            get { return ConsecutiveStalledSteps >= SilenceThresholdSteps; }
+        }
+
+        /// <summary>Steps of silence tolerated before <see cref="OpponentSilent"/>.</summary>
+        public int SilenceThresholdSteps { get; set; } = DefaultSilenceThresholdSteps;
 
         /// <summary>
         /// Where the match is, as this peer sees it.
@@ -236,10 +289,23 @@ namespace Crossfire.Sim.Lockstep
 
             // A finished match is not a peer waiting on anything. Counting these
             // as stalls would make the diagnostic that says "the network is
-            // struggling" climb steadily on a post-match screen.
-            if (advanced == 0 && Phase != MatchPhase.Complete && Phase != MatchPhase.Abandoned)
+            // struggling" climb steadily on a post-match screen, and would
+            // eventually report the opponent as lost when the match is simply
+            // over.
+            if (Phase == MatchPhase.Complete || Phase == MatchPhase.Abandoned)
+            {
+                ConsecutiveStalledSteps = 0;
+                return advanced;
+            }
+
+            if (advanced == 0)
             {
                 StalledSteps++;
+                ConsecutiveStalledSteps++;
+            }
+            else
+            {
+                ConsecutiveStalledSteps = 0;
             }
 
             return advanced;

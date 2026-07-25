@@ -164,10 +164,12 @@ namespace Crossfire.Sim.Tests.Lockstep
             var session = LockstepTestSessions.Create(new LinkProfile(1, 14), inputDelay: 6, maxTicksPerStep: 1);
             var trace = PlayAndTrace(session, 900);
 
-            Assert.That(session.Link.PacketsSent, Is.GreaterThan(0), "the link carried traffic");
+            var link = session.Link!;
+
+            Assert.That(link.PacketsSent, Is.GreaterThan(0), "the link carried traffic");
 
             Assert.That(
-                session.Link.PacketsDeliveredOutOfOrder,
+                link.PacketsDeliveredOutOfOrder,
                 Is.GreaterThan(0),
                 "the link actually delivered packets out of order — otherwise this "
                 + "test proved nothing about handling them");

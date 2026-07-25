@@ -25,7 +25,18 @@ namespace Crossfire.Sim.Lockstep
     /// </remarks>
     public sealed class LockstepSession
     {
-        public LockstepSession(LockstepPeer bottom, LockstepPeer top, SimulatedLink link)
+        /// <param name="link">
+        /// The simulated link, when there is one. A real transport has no clock
+        /// to advance — the network keeps its own time — so this is null there.
+        /// </param>
+        /// <remarks>
+        /// Requiring a <see cref="SimulatedLink"/> unconditionally was wrong:
+        /// peers on sockets had to be handed one purely to be ignored, which is
+        /// a signature lying about what the type needs. If a third kind of
+        /// transport ever needs stepping, that is the moment to introduce a
+        /// clock abstraction rather than now, on one example.
+        /// </remarks>
+        public LockstepSession(LockstepPeer bottom, LockstepPeer top, SimulatedLink? link = null)
         {
             if (bottom == null)
             {
@@ -46,14 +57,14 @@ namespace Crossfire.Sim.Lockstep
 
             Bottom = bottom;
             Top = top;
-            Link = link ?? throw new ArgumentNullException(nameof(link));
+            Link = link;
         }
 
         public LockstepPeer Bottom { get; }
 
         public LockstepPeer Top { get; }
 
-        public SimulatedLink Link { get; }
+        public SimulatedLink? Link { get; }
 
         /// <summary>Steps driven since the match began.</summary>
         public long Steps { get; private set; }
@@ -73,7 +84,10 @@ namespace Crossfire.Sim.Lockstep
             Bottom.ReceiveAndAdvance();
             Top.ReceiveAndAdvance();
 
-            Link.Advance();
+            // Only a simulated link has a clock here to advance; a socket's
+            // time passes on its own.
+            Link?.Advance();
+
             Steps++;
         }
 

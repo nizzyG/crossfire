@@ -311,6 +311,39 @@ the in-process channel; sim unchanged → determinism unchanged); a dropped devi
 makes the other pause-and-show-disconnected rather than desync. The relay choice
 is recorded as a note, not an ADR (explicitly throwaway).
 
+> **Status: TRANSPORT DONE, TWO-DEVICE RUN OUTSTANDING.** 153/153 on x86_64 and
+> aarch64. Be precise about the split, because the ticket's "done when" has two
+> halves and only one of them is met.
+>
+> **Done and tested:** the relay (`Crossfire.Sim.Transport.RelayServer` plus a
+> console wrapper in `tools/Crossfire.Tools.Relay`), the wire codec, the
+> `NetworkInputChannel`, and gap handling. A 900-tick match plays over **real
+> TCP through the real relay** and matches the canonical match *tick for tick* —
+> so the transport swap provably changes nothing. Nothing above `IInputChannel`
+> was touched: the peer, the sim, the lifecycle and the keystone could not tell
+> which side of the seam they were on, which is what the seam was for.
+>
+> **Not done:** two physical devices. That needs an APK/IPA on real hardware,
+> which is a hands-on step. Instructions are in the README; the relay prints the
+> reachable addresses and the firewall command itself, so the remaining work is
+> build-and-point.
+>
+> **Gap versus quit, now both answered.** A quit is intent and ends the match on
+> an agreed tick (Ticket 5). A gap is *nothing arriving* — no tick to agree
+> about, because nothing happened. The peer holds: it plays out whatever intent
+> it legitimately already had, then stops and reports `OpponentSilent`. Holding
+> cannot desync, because a simulation that does not advance cannot advance
+> differently — and the test asserts the stronger thing, that every tick each
+> peer *did* play is the canonical one, so nothing was invented even in the
+> ticks played after the link died. No reconnect, per this ticket's scope.
+>
+> **Note for future transport work:** the float guard covers all of
+> `Crossfire.Sim`, so it fires on transport code too — `TimeSpan.FromSeconds`
+> takes a `double`. Kept the guard assembly-wide rather than carving out
+> transport, and used integer milliseconds instead: the wire codec is somewhere
+> a float would be a genuine disaster, and a rule with no exceptions needs
+> nobody to remember where it applies.
+
 ---
 
 ## Ticket 7 — Motion controls: tilt to aim, tap to fire

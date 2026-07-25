@@ -130,8 +130,33 @@ namespace Crossfire.Sim.Lockstep
             _step++;
         }
 
+        /// <summary>
+        /// Cuts the link. Nothing in flight arrives and nothing sent afterwards
+        /// goes anywhere.
+        /// </summary>
+        /// <remarks>
+        /// A device dropping off wifi, modelled. It is deliberately silent
+        /// rather than an error: a real drop gives no notification to anybody,
+        /// which is what makes it different from a player who says they are
+        /// leaving, and it is the case the peer's silence detection exists for.
+        /// </remarks>
+        public void Sever()
+        {
+            Severed = true;
+            _bottom.Discard();
+            _top.Discard();
+        }
+
+        /// <summary>Whether the link has been cut.</summary>
+        public bool Severed { get; private set; }
+
         private void Dispatch(PlayerSlot sender, InputPacket packet)
         {
+            if (Severed)
+            {
+                return;
+            }
+
             var destination = sender == PlayerSlot.Bottom ? _top : _bottom;
             var latency = NextLatency();
 
@@ -213,6 +238,11 @@ namespace Crossfire.Sim.Lockstep
             internal void Enqueue(InputPacket packet, long arrivesAtStep)
             {
                 _inFlight.Add(new Pending(packet, arrivesAtStep));
+            }
+
+            internal void Discard()
+            {
+                _inFlight.Clear();
             }
 
             private readonly struct Pending
