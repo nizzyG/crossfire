@@ -41,7 +41,15 @@ namespace Crossfire.Sim.Tests.Simulation
         /// in advance does — and it also catches both legs drifting together,
         /// which comparing them against each other would not.
         /// </remarks>
-        internal const ulong ExpectedDigest = 0x78E73C3CE2423473UL;
+        /// <remarks>
+        /// Re-derived deliberately in Ticket 5, when a decided match became
+        /// frozen rather than merely quiet. This recording is decided at tick
+        /// 2899 — the top player takes it 3-1 — and every tick after that is now
+        /// the final state repeated, where it used to be a still board with a
+        /// climbing tick counter. Changing on purpose is the supported path; the
+        /// unsupported one is changing this number to make a red test go green.
+        /// </remarks>
+        internal const ulong ExpectedDigest = 0x3EF5FB95CE01A562UL;
 
         private const ulong Seed = 0x6A09E667F3BCC908UL;
 

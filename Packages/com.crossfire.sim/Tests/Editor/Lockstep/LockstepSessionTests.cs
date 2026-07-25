@@ -27,8 +27,6 @@ namespace Crossfire.Sim.Tests.Lockstep
     [TestFixture]
     public sealed class LockstepSessionTests
     {
-        private const ulong LinkSeed = 0x9E3779B97F4A7C15UL;
-
         /// <summary>Long enough for goals, round resets and plenty of traffic.</summary>
         private const int MatchTicks = ScriptedMatch.Ticks;
 
@@ -49,7 +47,7 @@ namespace Crossfire.Sim.Tests.Lockstep
 
             foreach (var testCase in cases)
             {
-                var session = CreateSession(testCase.Profile, testCase.InputDelay, maxTicksPerStep: 1);
+                var session = LockstepTestSessions.Create(testCase.Profile, testCase.InputDelay);
                 var trace = PlayAndTrace(session, MatchTicks);
 
                 Assert.That(
@@ -69,7 +67,7 @@ namespace Crossfire.Sim.Tests.Lockstep
         [Test]
         public void BothPeersAgreeAtEveryTick()
         {
-            var session = CreateSession(new LinkProfile(0, 7), inputDelay: 3, maxTicksPerStep: 1);
+            var session = LockstepTestSessions.Create(new LinkProfile(0, 7), inputDelay: 3, maxTicksPerStep: 1);
 
             var bottom = new List<ulong>();
             var top = new List<ulong>();
@@ -123,7 +121,7 @@ namespace Crossfire.Sim.Tests.Lockstep
         {
             const int Latency = 3;
 
-            var session = CreateSession(LinkProfile.Steady(Latency), inputDelay: 3, maxTicksPerStep: 1);
+            var session = LockstepTestSessions.Create(LinkProfile.Steady(Latency), inputDelay: 3, maxTicksPerStep: 1);
             session.RunUntilTick(600L, stepBudget: 4000);
 
             Assert.That(session.Bottom.StalledSteps, Is.EqualTo(Latency),
@@ -143,7 +141,7 @@ namespace Crossfire.Sim.Tests.Lockstep
         [Test]
         public void InputDelayBelowTheLatencyCostsTimeButNotCorrectness()
         {
-            var session = CreateSession(LinkProfile.Steady(8), inputDelay: 1, maxTicksPerStep: 1);
+            var session = LockstepTestSessions.Create(LinkProfile.Steady(8), inputDelay: 1, maxTicksPerStep: 1);
             var trace = PlayAndTrace(session, 600);
 
             Assert.That(session.Bottom.StalledSteps, Is.GreaterThan(0), "somebody waited");
@@ -163,7 +161,7 @@ namespace Crossfire.Sim.Tests.Lockstep
         [Test]
         public void PacketsThatOvertakeEachOtherChangeNothing()
         {
-            var session = CreateSession(new LinkProfile(1, 14), inputDelay: 6, maxTicksPerStep: 1);
+            var session = LockstepTestSessions.Create(new LinkProfile(1, 14), inputDelay: 6, maxTicksPerStep: 1);
             var trace = PlayAndTrace(session, 900);
 
             Assert.That(session.Link.PacketsSent, Is.GreaterThan(0), "the link carried traffic");
@@ -186,10 +184,10 @@ namespace Crossfire.Sim.Tests.Lockstep
         [Test]
         public void APeerCatchesUpAfterWaiting()
         {
-            var patient = CreateSession(LinkProfile.Steady(6), inputDelay: 1, maxTicksPerStep: 1);
+            var patient = LockstepTestSessions.Create(LinkProfile.Steady(6), inputDelay: 1, maxTicksPerStep: 1);
             patient.RunUntilTick(400L, stepBudget: 8000);
 
-            var catchingUp = CreateSession(LinkProfile.Steady(6), inputDelay: 1, maxTicksPerStep: 2);
+            var catchingUp = LockstepTestSessions.Create(LinkProfile.Steady(6), inputDelay: 1, maxTicksPerStep: 2);
             catchingUp.RunUntilTick(400L, stepBudget: 8000);
 
             Assert.That(
@@ -213,7 +211,7 @@ namespace Crossfire.Sim.Tests.Lockstep
         [Test]
         public void PredictedAimLeadsWhatTheSimulationHasConfirmed()
         {
-            var session = CreateSession(LinkProfile.Steady(2), inputDelay: 4, maxTicksPerStep: 1);
+            var session = LockstepTestSessions.Create(LinkProfile.Steady(2), inputDelay: 4, maxTicksPerStep: 1);
             var tape = ScriptedMatch.Tape();
 
             session.RunUntilTick(300L, stepBudget: 3000);
@@ -244,7 +242,7 @@ namespace Crossfire.Sim.Tests.Lockstep
         [Test]
         public void PredictionCannotReachTheSimulation()
         {
-            var predicting = CreateSession(LinkProfile.Steady(2), inputDelay: 5, maxTicksPerStep: 1);
+            var predicting = LockstepTestSessions.Create(LinkProfile.Steady(2), inputDelay: 5, maxTicksPerStep: 1);
             var trace = PlayAndTrace(predicting, 400);
 
             // The prediction has been running and diverging from the confirmed
@@ -292,7 +290,7 @@ namespace Crossfire.Sim.Tests.Lockstep
         [Test]
         public void ADeadlockedSessionReportsRatherThanHangs()
         {
-            var session = CreateSession(LinkProfile.Steady(50), inputDelay: 0, maxTicksPerStep: 1);
+            var session = LockstepTestSessions.Create(LinkProfile.Steady(50), inputDelay: 0, maxTicksPerStep: 1);
 
             var failure = Assert.Throws<InvalidOperationException>(
                 () => session.RunUntilTick(100L, stepBudget: 20));
@@ -369,35 +367,6 @@ namespace Crossfire.Sim.Tests.Lockstep
             internal int InputDelay { get; }
         }
 
-        private static LockstepSession CreateSession(
-            LinkProfile profile,
-            int inputDelay,
-            int maxTicksPerStep)
-        {
-            var tape = ScriptedMatch.Tape();
-            var link = new SimulatedLink(profile, LinkSeed);
-
-            // Beyond the recording there is nothing left to intend. Those ticks
-            // are scheduled past the end of the match and never simulated.
-            Func<long, PlayerInput> IntentOf(PlayerSlot slot) =>
-                tick => tick < tape.Length ? tape[(int)tick].For(slot) : PlayerInput.Idle;
-
-            return new LockstepSession(
-                new LockstepPeer(
-                    PlayerSlot.Bottom,
-                    link.EndpointFor(PlayerSlot.Bottom),
-                    IntentOf(PlayerSlot.Bottom),
-                    inputDelay,
-                    maxTicksPerStep),
-                new LockstepPeer(
-                    PlayerSlot.Top,
-                    link.EndpointFor(PlayerSlot.Top),
-                    IntentOf(PlayerSlot.Top),
-                    inputDelay,
-                    maxTicksPerStep),
-                link);
-        }
-
         /// <summary>
         /// Plays the match and records the bottom peer's state after every tick,
         /// producing exactly the shape the keystone produces.
@@ -422,6 +391,24 @@ namespace Crossfire.Sim.Tests.Lockstep
                     hashes[recorded] = hash;
                     digest = MatchStateHash.Fold(digest, hash);
                     recorded++;
+                }
+
+                // A decided match is frozen, so the tick stops advancing and
+                // there is nothing further to wait for. The remaining entries
+                // are the final state repeated — exactly what a single
+                // simulation fed the rest of the recording produces, because it
+                // is frozen too.
+                if (session.Bottom.Phase == MatchPhase.Complete
+                    || session.Bottom.Phase == MatchPhase.Abandoned)
+                {
+                    var frozen = MatchStateHash.Compute(session.Bottom.Simulation.State);
+
+                    while (recorded < ticks)
+                    {
+                        hashes[recorded] = frozen;
+                        digest = MatchStateHash.Fold(digest, frozen);
+                        recorded++;
+                    }
                 }
             }
 

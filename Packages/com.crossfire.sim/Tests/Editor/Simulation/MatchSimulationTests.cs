@@ -255,8 +255,20 @@ namespace Crossfire.Sim.Tests.Simulation
             Assert.That(simulation.State.Player(PlayerSlot.Bottom).Score, Is.EqualTo(3));
         }
 
+        /// <summary>
+        /// A decided match is frozen, tick counter included.
+        /// </summary>
+        /// <remarks>
+        /// The alternative — carrying on ticking quietly — sounds harmless and
+        /// is not. Two peers stop receiving at slightly different moments, so
+        /// they would land on different ticks; the tick is hashed; and they
+        /// would then disagree about state with nothing wrong. A state where
+        /// peers are *expected* to disagree makes the desync signal ambiguous,
+        /// and that signal is the one thing in this project that has to mean
+        /// exactly one thing.
+        /// </remarks>
         [Test]
-        public void AFinishedMatchStopsMovingButKeepsCounting()
+        public void AFinishedMatchIsCompletelyFrozen()
         {
             var simulation = MatchSimulation.CreateInitial();
 
@@ -266,19 +278,19 @@ namespace Crossfire.Sim.Tests.Simulation
             }
 
             var settled = MatchStateHash.Compute(simulation.State);
-            var tickBefore = simulation.State.Tick;
 
             simulation.Advance(Fire(PlayerSlot.Top));
             simulation.Advance(Fire(PlayerSlot.Top));
 
-            Assert.That(simulation.State.Tick, Is.EqualTo(tickBefore + 2L),
-                "ticks keep advancing so both peers stay aligned");
-            Assert.That(simulation.State.Player(PlayerSlot.Top).Magazine, Is.EqualTo(20),
-                "but nothing else happens");
+            Assert.That(
+                MatchStateHash.Compute(simulation.State),
+                Is.EqualTo(settled),
+                "not one field moved, so two peers that stop at different moments "
+                + "still hold identical state");
 
-            // The tick is in the hash, so compare everything but it.
+            Assert.That(simulation.State.Player(PlayerSlot.Top).Magazine, Is.EqualTo(20));
             Assert.That(simulation.State.ProjectileCount, Is.EqualTo(0));
-            Assert.That(settled, Is.Not.EqualTo(0UL));
+            Assert.That(simulation.Events, Is.Empty);
         }
 
         [Test]

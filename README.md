@@ -54,10 +54,16 @@ Director directs, Pocock's flow executes.
   over a link with dial-able latency and jitter, and play a match that folds to
   the keystone's own digest. The network is proven unable to change the match,
   rather than merely to change it the same way twice.
-- **Next: Ticket 5, match lifecycle** — connect, ready, start, score, end, with
-  both peers agreeing on every transition at the same sim tick. Note the startup
-  stall Ticket 4 turned up: the opening exchange costs one full latency that no
-  input delay can absorb, and the connect handshake is where it belongs.
+- **Ticket 5 complete — a whole match, start to finish.** Two peers connect,
+  play out a real 3–1 result, and agree on every transition at the same sim
+  tick; either player can quit and both end cleanly. Quitting travels as a
+  tick-stamped input, because leaving deliberately is intent and intent is what
+  lockstep already carries.
+- **Next: Ticket 6, real transport** — two physical devices over a real network,
+  via the simplest relay that works. `IInputChannel` is the seam it replaces;
+  everything above it is transport-agnostic. It also owns the question Ticket 5
+  deliberately did not answer: what to do about a *gap* in the input stream, as
+  opposed to a player who says they are leaving.
 - **No rendering yet.** The simulation is real and playable by a program; it is
   not yet visible to a person. That is Ticket 10.
 - **Engine decided: Unity (C#, IL2CPP).** The simulation will be hand-written in

@@ -27,7 +27,7 @@ namespace Crossfire.Sim.Simulation
     /// </remarks>
     public readonly struct PlayerInput
     {
-        public PlayerInput(Fix64 aimRadians, bool fire, int reloadYield)
+        public PlayerInput(Fix64 aimRadians, bool fire, int reloadYield, bool quit = false)
         {
             if (reloadYield < 0)
             {
@@ -40,6 +40,7 @@ namespace Crossfire.Sim.Simulation
             AimRadians = aimRadians;
             Fire = fire;
             ReloadYield = reloadYield;
+            Quit = quit;
         }
 
         /// <summary>Where the player wants the cannon pointed, before clamping.</summary>
@@ -61,6 +62,25 @@ namespace Crossfire.Sim.Simulation
         /// </remarks>
         public int ReloadYield { get; }
 
+        /// <summary>Whether the player is leaving the match this tick.</summary>
+        /// <remarks>
+        /// <para>
+        /// Leaving deliberately is intent, and intent is exactly what lockstep
+        /// carries — so it travels as an input, stamped with the tick it takes
+        /// effect on, and both peers end the match on the same tick without
+        /// having to agree about anything else. A quit sent as its own message
+        /// would need a tick attached to be applied consistently, at which point
+        /// it would be an input wearing a different name.
+        /// </para>
+        /// <para>
+        /// This is not the same thing as a connection dropping. A player who
+        /// walks away sends this; a phone that dies sends nothing at all, which
+        /// is a gap in the input stream rather than a value in it. Gaps are
+        /// Ticket 6's problem (spec story 19), and they need a different answer.
+        /// </para>
+        /// </remarks>
+        public bool Quit { get; }
+
         public static PlayerInput Idle
         {
             get { return new PlayerInput(Fix64.Zero, false, 0); }
@@ -68,17 +88,22 @@ namespace Crossfire.Sim.Simulation
 
         public PlayerInput WithAim(Fix64 aimRadians)
         {
-            return new PlayerInput(aimRadians, Fire, ReloadYield);
+            return new PlayerInput(aimRadians, Fire, ReloadYield, Quit);
         }
 
         public PlayerInput WithFire(bool fire)
         {
-            return new PlayerInput(AimRadians, fire, ReloadYield);
+            return new PlayerInput(AimRadians, fire, ReloadYield, Quit);
         }
 
         public PlayerInput WithReload(int reloadYield)
         {
-            return new PlayerInput(AimRadians, Fire, reloadYield);
+            return new PlayerInput(AimRadians, Fire, reloadYield, Quit);
+        }
+
+        public PlayerInput WithQuit(bool quit)
+        {
+            return new PlayerInput(AimRadians, Fire, ReloadYield, quit);
         }
     }
 

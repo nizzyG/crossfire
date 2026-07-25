@@ -15,6 +15,7 @@ namespace Crossfire.Sim.Simulation
         BallCollected = 5,
         Goal = 6,
         MatchComplete = 7,
+        MatchAbandoned = 8,
     }
 
     /// <summary>

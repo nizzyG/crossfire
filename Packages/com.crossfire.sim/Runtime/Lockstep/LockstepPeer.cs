@@ -56,6 +56,7 @@ namespace Crossfire.Sim.Lockstep
         private readonly InputTimeline _remote = new InputTimeline();
 
         private long _scheduledThrough;
+        private bool _heardFromOpponent;
 
         public LockstepPeer(
             PlayerSlot slot,
@@ -117,6 +118,43 @@ namespace Crossfire.Sim.Lockstep
 
         /// <summary>Steps spent waiting for intent that had not arrived.</summary>
         public int StalledSteps { get; private set; }
+
+        /// <summary>
+        /// Where the match is, as this peer sees it.
+        /// </summary>
+        /// <remarks>
+        /// Derived rather than stored. A phase that were tracked separately
+        /// could disagree with the simulation it is supposed to describe, and
+        /// then two peers could report different phases while holding identical
+        /// state — a lifecycle desync with no simulation desync underneath it,
+        /// which is the sort of thing that is very hard to see. Computing it
+        /// from state means it cannot drift.
+        /// </remarks>
+        public MatchPhase Phase
+        {
+            get
+            {
+                switch (Simulation.State.Outcome)
+                {
+                    case MatchOutcome.BottomWins:
+                    case MatchOutcome.TopWins:
+                        return MatchPhase.Complete;
+
+                    case MatchOutcome.AbandonedByBottom:
+                    case MatchOutcome.AbandonedByTop:
+                        return MatchPhase.Abandoned;
+
+                    default:
+                        return _heardFromOpponent ? MatchPhase.Playing : MatchPhase.AwaitingOpponent;
+                }
+            }
+        }
+
+        /// <summary>Who won, or who left, once there is an answer.</summary>
+        public MatchOutcome Outcome
+        {
+            get { return Simulation.State.Outcome; }
+        }
 
         /// <summary>
         /// Where this player's cannon should be drawn right now, before the
@@ -186,6 +224,7 @@ namespace Crossfire.Sim.Lockstep
                 }
 
                 _remote.Set(packet.Tick, packet.Input);
+                _heardFromOpponent = true;
             }
 
             var advanced = 0;
@@ -195,7 +234,10 @@ namespace Crossfire.Sim.Lockstep
                 advanced++;
             }
 
-            if (advanced == 0)
+            // A finished match is not a peer waiting on anything. Counting these
+            // as stalls would make the diagnostic that says "the network is
+            // struggling" climb steadily on a post-match screen.
+            if (advanced == 0 && Phase != MatchPhase.Complete && Phase != MatchPhase.Abandoned)
             {
                 StalledSteps++;
             }
@@ -205,6 +247,11 @@ namespace Crossfire.Sim.Lockstep
 
         private bool TryAdvanceOnce()
         {
+            if (Simulation.State.Outcome != MatchOutcome.InProgress)
+            {
+                return false;
+            }
+
             var tick = Tick;
 
             if (!_local.Has(tick) || !_remote.Has(tick))

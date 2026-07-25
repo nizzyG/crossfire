@@ -6,11 +6,20 @@ using Crossfire.Sim.FixedPoint;
 namespace Crossfire.Sim.Simulation
 {
     /// <summary>How a match stands.</summary>
+    /// <remarks>
+    /// An abandonment records who left, and deliberately does not name a winner.
+    /// The tabletop has no forfeit rule, and v1 has no rating for a forfeit to
+    /// feed (ADR-0001's scope). Stating the fact is the complete answer;
+    /// deciding what it means for a scoreline would be inventing a rule the game
+    /// does not have.
+    /// </remarks>
     public enum MatchOutcome
     {
         InProgress = 0,
         BottomWins = 1,
         TopWins = 2,
+        AbandonedByBottom = 3,
+        AbandonedByTop = 4,
     }
 
     /// <summary>

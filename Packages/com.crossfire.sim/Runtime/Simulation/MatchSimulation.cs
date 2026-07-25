@@ -65,7 +65,19 @@ namespace Crossfire.Sim.Simulation
         {
             _events.Clear();
 
-            if (State.Outcome == MatchOutcome.InProgress)
+            // A decided match is final. Not merely quiet — frozen, tick counter
+            // included. The alternative is that two peers who stop receiving at
+            // slightly different moments end up on different ticks, and since
+            // the tick is part of the hashed state, they would then legitimately
+            // disagree about it. A state where peers are *expected* to disagree
+            // is poison for the one signal the whole project relies on being
+            // unambiguous. There is also nothing left to simulate.
+            if (State.Outcome != MatchOutcome.InProgress)
+            {
+                return;
+            }
+
+            if (!TryAbandon(input))
             {
                 ApplyPlayerInput(PlayerSlot.Bottom, input.Bottom);
                 ApplyPlayerInput(PlayerSlot.Top, input.Top);
@@ -77,6 +89,55 @@ namespace Crossfire.Sim.Simulation
             }
 
             State.AdvanceTick();
+        }
+
+        /// <summary>
+        /// Ends the match if a player has left, before anything else happens on
+        /// this tick.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// A quit arrives as tick-stamped intent like any other input, so both
+        /// peers reach this on the same tick and end the match at the same
+        /// moment without needing to agree about anything further. Nothing else
+        /// runs on that tick: firing a last shot on the way out would be
+        /// physics nobody is left to care about, and it is one more thing to
+        /// keep identical for no gain.
+        /// </para>
+        /// <para>
+        /// Both players quitting on the same tick is recorded as the bottom
+        /// player's. The tie-break is arbitrary and has to be *something*; what
+        /// matters is that it is the same something on both phones. Nothing
+        /// competitive rests on it, because an abandonment names no winner.
+        /// </para>
+        /// </remarks>
+        private bool TryAbandon(TickInput input)
+        {
+            PlayerSlot leaver;
+
+            if (input.Bottom.Quit)
+            {
+                leaver = PlayerSlot.Bottom;
+            }
+            else if (input.Top.Quit)
+            {
+                leaver = PlayerSlot.Top;
+            }
+            else
+            {
+                return false;
+            }
+
+            State.SetOutcome(leaver == PlayerSlot.Bottom
+                ? MatchOutcome.AbandonedByBottom
+                : MatchOutcome.AbandonedByTop);
+
+            _events.Add(SimulationEvent.ForPlayer(
+                SimulationEventKind.MatchAbandoned,
+                BoardGeometry.CannonPosition(leaver),
+                leaver));
+
+            return true;
         }
 
         // ── Input ───────────────────────────────────────────────────────────

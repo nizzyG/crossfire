@@ -99,7 +99,8 @@ namespace Crossfire.Sim.Lockstep
         {
             return left.AimRadians == right.AimRadians
                 && left.Fire == right.Fire
-                && left.ReloadYield == right.ReloadYield;
+                && left.ReloadYield == right.ReloadYield
+                && left.Quit == right.Quit;
         }
 
         private void EnsureCapacity(long tick)

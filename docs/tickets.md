@@ -246,6 +246,37 @@ identical on both peers.
 completes deterministically across two local instances; disconnect/quit
 terminates cleanly.
 
+> **Status: DONE.** 138/138 on x86_64 and aarch64. The recording plays out to a
+> real 3–1 result; both peers reach it holding identical state, and every goal
+> along the way is announced by both on the same tick.
+>
+> **The lifecycle splits into two regimes, and keeping them apart is what makes
+> it tractable.** Before tick 0 time is wall-clock: two phones connect and
+> exchange opening intent at moments unrelated to each other, and nothing there
+> can or needs to be deterministic. From tick 0 time is sim time, and every
+> transition is a function of state at a tick — so both peers compute the same
+> answer without anything being sent about it. That is what spec story 3 really
+> asks for: not that the two phones are told at the same instant, but that they
+> are told *about* the same instant.
+>
+> **Quit is modelled as an input**, not a message. Leaving deliberately is
+> intent, and intent is what lockstep already carries; a quit sent separately
+> would need a tick attached to be applied consistently, at which point it is an
+> input wearing a different name. Note this is *not* the same thing as a
+> connection dropping — a player who walks away sends something, a phone that
+> dies sends nothing, and a gap in the stream needs Ticket 6's answer.
+> Abandonment records who left and names no winner: the tabletop has no forfeit
+> rule and v1 has no rating for one to feed.
+>
+> **Behaviour change, deliberate: a decided match is now frozen, tick counter
+> included** — it used to keep ticking quietly. Two peers stop receiving at
+> slightly different moments, so they landed on different ticks; the tick is
+> hashed; and they then disagreed about state with nothing actually wrong. A
+> state where peers are *expected* to disagree makes the desync signal
+> ambiguous, and that signal is the one thing here that has to mean exactly one
+> thing. The keystone digest was re-derived on purpose as a result:
+> `0x78E73C3CE2423473` → `0x3EF5FB95CE01A562`.
+
 ---
 
 ## Ticket 6 — Real transport (connect two real devices, simplest relay)
