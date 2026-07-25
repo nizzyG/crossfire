@@ -282,18 +282,34 @@ terminates cleanly.
 ## Ticket 6 — Real transport (connect two real devices, simplest relay)
 **Spec stories:** 1, 19
 **ADRs:** 0002 (Nakama-not-presumed clause)
-**Blocked by:** Ticket 5
+**Blocked by:** Ticket 5 (DONE — lifecycle in place, `IInputChannel` seam ready)
+**READ FIRST:** [`docs/notes/ticket6-lan-relay.md`](notes/ticket6-lan-relay.md) —
+the Creative Director's decision (2026-07-25): **LAN relay on the dev machine,
+not a VPS.** Frames the ticket as a dumb forwarder + a `NetworkInputChannel`, the
+device/firewall setup (from the prototype's playbook), and the gap-vs-quit
+distinction inherited from Ticket 5.
 
-Get two *real* phones talking. Use the simplest thing that connects two players
-— a minimal relay (a tiny server, or a managed realtime service) over a
-reliable-ordered channel. This is NOT the final backend architecture (that's a
-later decision) — it's the thinnest transport that lets two devices exchange
-lockstep inputs. Include basic reconnect/pause-on-gap logic so a brief network
-drop doesn't silently desync (spec story 19).
+Get two *real* phones talking over the home LAN. The relay is a tiny forwarder
+process on the dev PC (two slots, pipe each peer's `InputPacket`s to the other,
+reliable-ordered — TCP or ordered-WebSocket is fine at LAN latency). It replaces
+`SimulatedLink` with a `NetworkInputChannel` against the existing `IInputChannel`
+seam; everything above the seam (LockstepPeer, the sim, the keystone) is
+transport-agnostic and should not change. This is explicitly **interim
+architecture** — not the production transport. Real mobile conditions (carrier
+NAT, cellular jitter) are deferred and not proven here.
 
-**Done when:** two physical devices (iOS + Android) connect over a real network
-and play a deterministic match end-to-end. The relay choice is recorded as a
-note, not an ADR (it's explicitly interim).
+**Gap handling (inherited from Ticket 5):** a dropped connection leaves a *gap*
+(distinct from a *quit*, which travels as input). Minimal answer for Ticket 6:
+detect a gap (no packet for N ticks), treat as a *pause* (both peers hold, no sim
+advance — the keystone-friendly design already does this), surface "opponent
+disconnected." Do NOT build full reconnect/resume in Ticket 6.
+
+**Done when:** two physical devices (ideally one iOS + one Android, mixed) connect
+to the LAN relay and play a full match to 3 goals, agreeing on the winner at the
+same sim tick, disconnecting cleanly; the keystone stays green (network replaced
+the in-process channel; sim unchanged → determinism unchanged); a dropped device
+makes the other pause-and-show-disconnected rather than desync. The relay choice
+is recorded as a note, not an ADR (explicitly throwaway).
 
 ---
 
